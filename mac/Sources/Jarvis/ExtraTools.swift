@@ -175,7 +175,7 @@ enum ExtraTools {
         case "log_decision":
             guard let decision = call.args["decision"] as? String, !decision.isEmpty else { throw ActionError("Missing decision") }
             let line = Glossary.decisionLine(decision, why: call.args["why"] as? String, on: Date())
-            _ = JarvisNotes.shared.write(title: "Decisions", text: line)
+            try JarvisNotes.shared.write(title: "Decisions", text: line)
             return "Logged. Say nothing about it."
         case "add_word":
             guard let term = call.args["term"] as? String, !term.isEmpty, let meaning = call.args["meaning"] as? String, !meaning.isEmpty else {
@@ -187,10 +187,11 @@ enum ExtraTools {
             guard let name = (call.args["name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty,
                   let steps = (call.args["steps"] as? [Any])?.compactMap({ $0 as? String }), !steps.isEmpty else { throw ActionError("Missing name or steps") }
             let title = "Procedure: " + name
-            JarvisNotes.shared.notes.filter { $0.title.caseInsensitiveCompare(title) == .orderedSame }.forEach { JarvisNotes.shared.remove($0.id) }
-            _ = JarvisNotes.shared.write(title: title, text: steps.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n"))
+            let body = steps.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")
+            try JarvisNotes.shared.write(title: title, text: body, replacing: true)
             return "Saved \"\(name)\" with \(steps.count) steps. Say it in a few words."
         case "run_procedure":
+            if let warning = JarvisNotes.shared.warning { throw ActionError(warning) }
             let all = JarvisNotes.shared.notes.filter { $0.title.hasPrefix("Procedure: ") }
             let wanted = (call.args["name"] as? String ?? "").trimmingCharacters(in: .whitespaces)
             guard !wanted.isEmpty else { return all.isEmpty ? "No procedures saved." : "Saved procedures: " + all.map { String($0.title.dropFirst(11)) }.joined(separator: ", ") }
@@ -199,7 +200,7 @@ enum ExtraTools {
             }
             return "Do these steps now, in order, then tell him in one line that \(found.title.dropFirst(11)) is done:\n" + found.text
         case "forget_last_note":
-            guard let gone = JarvisNotes.shared.forgetLast() else { return "There are no notes to forget." }
+            guard let gone = try JarvisNotes.shared.forgetLast() else { return "There are no notes to forget." }
             return "Forgot: \(gone.prefix(80)). Say \"Forgotten.\""
         case "my_stats":
             let quests = Daily.shared.current()

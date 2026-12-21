@@ -251,6 +251,9 @@ struct PanelView: View {
                     row("brain.fill", "Remember my day", "App and window titles. Stored on this Mac; recent ones go with your requests", tint: .purple, on: memory.enabled) {
                         Toggle("Remember my day", isOn: $memory.enabled)
                     }
+                    if let warning = memory.warning {
+                        Label(warning, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.orange)
+                    }
                     Button("Erase what Jarvis remembered") { memory.forget() }
                         .buttonStyle(.plain)
                         .font(.system(size: 11))

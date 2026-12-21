@@ -25,6 +25,9 @@ enum ExportAll {
 
     /// Writes the files and returns the folder.
     @MainActor static func run(now: Date = Date()) throws -> URL {
+        if let warning = JarvisNotes.shared.warning ?? JarvisTasks.shared.warning ?? StudyDecks.shared.warning {
+            throw ActionError(warning)
+        }
         let bundle = build(notes: JarvisNotes.shared.notes.map { ($0.title, $0.text) },
                            todos: JarvisTasks.shared.items.filter { $0.kind == .todo }.map { ($0.title, $0.state == .done) },
                            cards: StudyDecks.shared.cards.map { ($0.deck, $0.front, $0.back) },

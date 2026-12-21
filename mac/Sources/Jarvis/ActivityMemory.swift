@@ -25,6 +25,9 @@ final class ActivityMemory: ObservableObject {
         }
     }
 
+    @Published private(set) var warning: String?
+    private var currentDay = Date()
+    private var history: StoredRows<Span>
     private var timer: Timer?
     private var spans: [Span] = []
     private var lastSaved = Date()
@@ -37,7 +40,11 @@ final class ActivityMemory: ObservableObject {
 
     private init() {
         enabled = UserDefaults.standard.bool(forKey: "rememberActivity")
-        spans = Self.load(day: Date())
+        let day = Date()
+        history = Self.openDay(day)
+        currentDay = day
+        spans = history.values
+        warning = history.warning
         if enabled { start() }
     }
 
@@ -65,14 +72,19 @@ final class ActivityMemory: ObservableObject {
         let title = Self.windowTitle(pid: app.processIdentifier)
         guard !Self.isPrivate(app: name, title: title) else { return }
         let now = Date()
+        if !Calendar.current.isDate(currentDay, inSameDayAs: now) {
+            save()
+            currentDay = now
+            history = Self.openDay(now)
+            warning = history.warning
+            spans = history.values
+        }
+        guard !history.needsReload else { return }
         if var last = spans.last, last.app == name, last.title == title, now.timeIntervalSince(last.end) < Self.every * 3 {
             last.end = now
             spans[spans.count - 1] = last
         } else {
             spans.append(Span(app: name, title: title, start: now, end: now))
-        }
-        if !Calendar.current.isDate(spans.first?.start ?? now, inSameDayAs: now) {
-            spans = spans.filter { Calendar.current.isDate($0.start, inSameDayAs: now) }
         }
         if now.timeIntervalSince(lastSaved) > 120 { save() }
     }
@@ -118,7 +130,9 @@ final class ActivityMemory: ObservableObject {
         var out: [String] = []
         for back in 0..<max(1, min(days, Self.keepDays)) {
             guard let day = Calendar.current.date(byAdding: .day, value: -back, to: Date()) else { continue }
-            let spans = Self.merged(Self.load(day: day))
+            let archived = Self.openDay(day)
+            if let error = archived.warning { return error }
+            let spans = Self.merged(archived.values)
             let hits = words.isEmpty ? spans.filter { $0.minutes >= 3 }
                 : spans.filter { span in words.contains { (span.app + " " + span.title).lowercased().contains($0) } }
             out += hits.map(Self.line)
@@ -157,7 +171,8 @@ final class ActivityMemory: ObservableObject {
     private func save() {
         lastSaved = Date()
         guard !spans.isEmpty else { return }
-        Self.store(spans, day: spans[0].start)
+        history.replace(with: spans)
+        warning = history.warning
         Self.prune()
     }
 
@@ -171,16 +186,8 @@ final class ActivityMemory: ObservableObject {
         return folder.appendingPathComponent(formatter.string(from: day) + ".sealed")
     }
 
-    private static func store(_ spans: [Span], day: Date) {
-        guard let key = key(), let data = try? JSONEncoder().encode(spans), let sealed = try? AES.GCM.seal(data, using: key).combined else { return }
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        try? sealed.write(to: file(day: day), options: .atomic)
-    }
-
-    private static func load(day: Date) -> [Span] {
-        guard let key = key(), let sealed = try? Data(contentsOf: file(day: day)), let box = try? AES.GCM.SealedBox(combined: sealed),
-              let data = try? AES.GCM.open(box, using: key) else { return [] }
-        return (try? JSONDecoder().decode([Span].self, from: data)) ?? []
+    private static func openDay(_ day: Date) -> StoredRows<Span> {
+        StoredRows("activity history", at: file(day: day), key: key())
     }
 
     private static func prune() {
@@ -194,34 +201,71 @@ final class ActivityMemory: ObservableObject {
     /// Deletes everything remembered so far.
     func forget() {
         spans = []
-        try? FileManager.default.removeItem(at: Self.folder)
+        if FileManager.default.fileExists(atPath: Self.folder.path) {
+            do { try FileManager.default.removeItem(at: Self.folder) }
+            catch {
+                warning = "Couldn’t erase activity history. Check file access and retry."
+                return
+            }
+        }
+        currentDay = Date()
+        history = Self.openDay(currentDay)
+        warning = history.warning
     }
 
-    nonisolated(unsafe) private static var cachedKey: SymmetricKey?
-
-    /// The key that seals activity memory, notes, to-dos and the improvement log. Kept in
-    /// ~/.config/open-jarvis/vault.key (owner-only, like jarvis.env): a Keychain item asks again
-    /// after every rebuild, which froze the app at launch and blocked the headless log export.
-    nonisolated static func key(file: URL = Settings.configFolder.appendingPathComponent("vault.key")) -> SymmetricKey? {
-        if let cachedKey { return cachedKey }
-        if let data = try? Data(contentsOf: file), data.count == 32 {
-            cachedKey = SymmetricKey(data: data)
-            return cachedKey
-        }
-        // First run of this build: move the key out of the Keychain, or make one.
-        // A Keychain key that exists but can't be read (Deny) must not be replaced by a new one:
-        // the old data would never open again. Try again next launch instead.
-        let key: SymmetricKey
+    // Swift initializes this once, including if multiple stores open together.
+    nonisolated private static let profileKey = readOrCreateKey(at: Settings.configFolder.appendingPathComponent("vault.key")) {
         switch keychainKey() {
-        case .found(let old): key = old
-        case .missing: key = SymmetricKey(size: .bits256)
+        case .found(let old): return old
         case .unreadable: return nil
+        case .missing:
+            // A restored profile may be waiting for its matching key.
+            guard canInitialize(in: Settings.supportFolder) else { return nil }
+            return SymmetricKey(size: .bits256)
         }
-        let fm = FileManager.default
-        try? fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        guard fm.createFile(atPath: file.path, contents: key.withUnsafeBytes { Data($0) }, attributes: [.posixPermissions: 0o600]) else { return nil }
-        cachedKey = key
-        return key
+    }
+
+    nonisolated static func key() -> SymmetricKey? { profileKey }
+
+    nonisolated static func canInitialize(in folder: URL) -> Bool {
+        func contains(_ location: URL, suffix: String) -> Bool {
+            do { return try FileManager.default.contentsOfDirectory(atPath: location.path).contains { $0.hasSuffix(suffix) } }
+            catch CocoaError.fileReadNoSuchFile { return false }
+            catch CocoaError.fileNoSuchFile { return false }
+            catch { return true } // Unverified. Leave this profile untouched.
+        }
+        return !contains(folder, suffix: ".sealed")
+            && !contains(folder.appendingPathComponent("activity"), suffix: ".sealed")
+            && !contains(folder.appendingPathComponent("log"), suffix: ".log")
+    }
+
+    /// Initialize only a missing file. Link the complete, owner-only file into
+    /// place without overwriting a concurrent creator or a malformed original.
+    nonisolated static func readOrCreateKey(at file: URL, initial: () -> SymmetricKey?) -> SymmetricKey? {
+        let fs = FileManager.default
+        func read() throws -> SymmetricKey? {
+            let info = try fs.attributesOfItem(atPath: file.path)
+            guard info[.type] as? FileAttributeType == .typeRegular else { return nil }
+            let data = try Data(contentsOf: file)
+            return data.count == 32 ? SymmetricKey(data: data) : nil
+        }
+        do { return try read() }
+        catch CocoaError.fileReadNoSuchFile {}
+        catch CocoaError.fileNoSuchFile {}
+        catch { return nil }
+        guard let candidate = initial(), candidate.bitCount == 256 else { return nil }
+        let folder = file.deletingLastPathComponent()
+        let stage = folder.appendingPathComponent(".vault-\(UUID().uuidString)")
+        do {
+            try fs.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            guard fs.createFile(atPath: stage.path, contents: candidate.withUnsafeBytes { Data($0) },
+                                attributes: [.posixPermissions: 0o600]) else { return nil }
+            defer { try? fs.removeItem(at: stage) }
+            try fs.linkItem(at: stage, to: file)
+            return candidate
+        } catch {
+            return try? read()
+        }
     }
 
     private enum KeychainKey { case found(SymmetricKey), missing, unreadable }

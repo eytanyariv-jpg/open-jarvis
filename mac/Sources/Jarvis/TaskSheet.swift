@@ -17,44 +17,37 @@ final class JarvisTasks: ObservableObject {
     }
 
     static let shared = JarvisTasks(file: Vault.folder?.appendingPathComponent("todos.sealed"))
-    @Published private(set) var items: [Item] = [] {
-        didSet { if items.filter({ $0.kind == .todo }) != oldValue.filter({ $0.kind == .todo }) { saveTodos() } }
-    }
-    private let file: URL?
-    private let key: SymmetricKey?
+    @Published private var storage: StoredRows<Item>
+    var items: [Item] { storage.values }
+    var warning: String? { storage.warning }
 
-    /// Only to-dos outlive a restart; the rest is this session's activity.
     init(file: URL? = nil, key: SymmetricKey? = nil) {
-        self.file = file
-        self.key = file == nil ? nil : key ?? ActivityMemory.key()
-        items = Vault.load([Item].self, from: file, key: self.key) ?? []
-    }
-
-    private func saveTodos() {
-        guard file != nil else { return }
-        Vault.save(items.filter { $0.kind == .todo }, to: file, key: key)
+        storage = StoredRows("tasks", at: file, key: file == nil ? nil : key ?? ActivityMemory.key()) { $0.kind == .todo }
     }
 
     @discardableResult
-    func add(_ kind: Item.Kind, _ title: String, state: Item.State = .working) -> UUID {
-        let item = Item(kind: kind, title: title.trimmingCharacters(in: .whitespacesAndNewlines), state: state)
-        items.insert(item, at: 0)
-        while items.count > 60, let old = items.lastIndex(where: { $0.kind != .todo }) { items.remove(at: old) }
-        return item.id
+    func add(_ kind: Item.Kind, _ title: String, state: Item.State = .working, detail: String? = nil) -> UUID? {
+        let item = Item(kind: kind, title: title.trimmingCharacters(in: .whitespacesAndNewlines), detail: detail, state: state)
+        guard kind != .todo || !item.title.isEmpty else { return nil }
+        var changed = [item] + items
+        while changed.count > 60, let old = changed.lastIndex(where: { $0.kind != .todo }) { changed.remove(at: old) }
+        return storage.replace(with: changed) ? item.id : nil
     }
 
     func update(_ id: UUID?, title: String? = nil, state: Item.State? = nil, detail: String? = nil) {
         guard let id, let index = items.firstIndex(where: { $0.id == id }) else { return }
-        if let title { items[index].title = title }
-        if let state { items[index].state = state }
-        if let detail, !detail.isEmpty { items[index].detail = detail }
+        var changed = items
+        if let title { changed[index].title = title }
+        if let state { changed[index].state = state }
+        if let detail, !detail.isEmpty { changed[index].detail = detail }
+        storage.replace(with: changed)
     }
 
     /// The newest back-office job still running, for matching its answer.
     var latestBackOffice: UUID? { items.first { $0.kind == .backOffice && $0.state == .working }?.id }
 
-    func clearFinished() { items.removeAll { $0.state == .done || $0.state == .failed } }
-    func remove(_ id: UUID) { items.removeAll { $0.id == id } }
+    func clearFinished() { storage.replace(with: items.filter { $0.state != .done && $0.state != .failed }) }
+    func remove(_ id: UUID) { storage.replace(with: items.filter { $0.id != id }) }
 }
 
 /// A small floating sheet: give Jarvis a task, watch what it is doing, act on transcripts.
@@ -141,6 +134,9 @@ private struct TaskSheetView: View {
             }
             .padding(.horizontal, 11).padding(.vertical, 8)
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.primary.opacity(0.07)))
+            if let warning = tasks.warning {
+                Label(warning, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.orange)
+            }
             if tasks.items.isEmpty {
                 VStack(spacing: 6) {
                     Image(systemName: "checklist").font(.system(size: 22)).foregroundStyle(.tertiary)

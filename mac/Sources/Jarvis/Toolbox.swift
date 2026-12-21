@@ -519,8 +519,10 @@ final class Toolbox {
             return try Board.shared.focusStep(Int(clamped: number(args, "step") ?? 0))
         case "show_card", "show_diagram", "show_flashcards", "show_steps":
             let item = try Board.item(tool: call.name, args: args)
+            if case let .flashcards(cards) = item.content, !StudyDecks.shared.keep(deck: item.title, cards) {
+                throw ActionError(StudyDecks.shared.warning ?? "Could not save flashcards.")
+            }
             Board.shared.add(item)
-            if case let .flashcards(cards) = item.content { StudyDecks.shared.keep(deck: item.title, cards) }
             return "On the board. Mention it in a few words at most."
         case "focus_node":
             let node = (args["node"] as? String).flatMap { $0.isEmpty ? nil : $0 }
@@ -550,6 +552,7 @@ final class Toolbox {
             return try Board.shared.updateDiagram(args)
         case "review_due":
             let deck = args["deck"] as? String ?? ""
+            if let warning = StudyDecks.shared.warning { throw ActionError(warning) }
             let due = StudyDecks.shared.due(deck: deck)
             guard !due.isEmpty else {
                 let names = StudyDecks.shared.deckNames
@@ -559,7 +562,9 @@ final class Toolbox {
                                        content: .flashcards(due.map { BoardItem.Flashcard(front: $0.front, back: $0.back, deck: $0.deck) })))
             return "\(due.count) card\(due.count == 1 ? "" : "s") due, on the board. Quiz him one at a time if he wants; record each answer with mark_card."
         case "mark_card":
-            StudyDecks.shared.record(deck: try text(args, "deck"), front: try text(args, "front"), knew: args["knew"] as? Bool == true)
+            guard StudyDecks.shared.record(deck: try text(args, "deck"), front: try text(args, "front"), knew: args["knew"] as? Bool == true) else {
+                throw ActionError(StudyDecks.shared.warning ?? "This card is no longer saved.")
+            }
             return "Recorded. Say nothing about it."
         case "meeting_notes":
             // A missing value must not count as "stop" and end a meeting.
@@ -591,14 +596,16 @@ final class Toolbox {
             BoardExport.copy(markdown)
             return "Copied \(items.count) item\(items.count == 1 ? "" : "s") as Markdown. Tell him in three words."
         case "take_note":
-            let note = JarvisNotes.shared.write(title: try text(args, "title"), text: try text(args, "text"))
+            let note = try JarvisNotes.shared.write(title: try text(args, "title"), text: try text(args, "text"))
             return "Saved in notes under \"\(note.title)\". No need to mention it unless he asked."
         case "read_notes":
+            if let warning = JarvisNotes.shared.warning { throw ActionError(warning) }
             let found = JarvisNotes.shared.search(args["query"] as? String ?? "")
             return found.isEmpty ? "No matching notes." : found.map { "## \($0.title)\n\($0.text.prefix(1500))" }.joined(separator: "\n\n")
         case "add_todo":
-            let id = JarvisTasks.shared.add(.todo, try text(args, "task"), state: .waiting)
-            JarvisTasks.shared.update(id, detail: args["detail"] as? String)
+            guard JarvisTasks.shared.add(.todo, try text(args, "task"), state: .waiting, detail: args["detail"] as? String) != nil else {
+                throw ActionError(JarvisTasks.shared.warning ?? "Could not save this task.")
+            }
             return "On his task sheet. Mention it in a few words at most."
         case "log_lesson":
             ImprovementLog.shared.lesson(try text(args, "lesson"))

@@ -1079,7 +1079,10 @@ private struct FlashcardsView: View {
     }
 
     private func next(knewIt: Bool) {
-        StudyDecks.shared.record(deck: cards[index].deck ?? deck, front: cards[index].front, knew: knewIt)
+        guard StudyDecks.shared.record(deck: cards[index].deck ?? deck, front: cards[index].front, knew: knewIt) else {
+            Toasts.shared.show(StudyDecks.shared.warning ?? "This card is no longer saved.", icon: "exclamationmark.triangle")
+            return
+        }
         if knewIt { known += 1 } else { again.append(index) }
         flipped = false
         if index + 1 < cards.count { index += 1 }

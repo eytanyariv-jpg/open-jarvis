@@ -977,15 +977,18 @@ private struct TodosCard: View {
                     }
                     .buttonStyle(.plain)
                 }
-                if todos.isEmpty { Text("Nothing on your list.").font(.callout).foregroundStyle(.secondary) }
+                if let warning = tasks.warning {
+                    Label(warning, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.orange)
+                } else if todos.isEmpty {
+                    Text("Nothing on your list.").font(.callout).foregroundStyle(.secondary)
+                }
                 TextField("Add a to-do", text: $draft).textFieldStyle(.plain).font(.system(size: 12))
                     .padding(.horizontal, 10).frame(height: 28)
                     .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.05)))
                     .onSubmit {
                         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
                         guard !text.isEmpty else { return }
-                        draft = ""
-                        tasks.add(.todo, text, state: .waiting)
+                        if tasks.add(.todo, text, state: .waiting) != nil { draft = "" }
                     }
             }
             .animation(.spring(response: 0.3, dampingFraction: 0.85), value: tasks.items.filter { $0.kind == .todo })
