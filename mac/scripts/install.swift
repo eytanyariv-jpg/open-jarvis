@@ -49,6 +49,9 @@ func existingApp(_ target: URL) throws -> Bool {
 func install(_ input: String, into folder: URL) throws {
     let target = folder.appendingPathComponent("Jarvis.app", isDirectory: true)
     let updating = try existingApp(target)
+    guard files.isWritableFile(atPath: folder.path) else {
+        throw Refusal("Choose an existing installation folder you can write to.")
+    }
     if input == "--check" { return }
     let source = URL(fileURLWithPath: input, isDirectory: true)
     guard source.resolvingSymlinksInPath().path != target.path else {

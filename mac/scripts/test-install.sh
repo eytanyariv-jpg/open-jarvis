@@ -34,6 +34,8 @@ test "$(cat "$saved/Contents/Resources/version")" = first
 ./install "$saved" Apps
 test "$(cat Apps/Jarvis.app/Contents/Resources/version)" = first
 
+refuse --check missing
+test ! -e missing
 refuse --check other
 refuse first/Jarvis.app other
 refuse other/Jarvis.app Apps

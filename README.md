@@ -6,13 +6,16 @@ Jarvis can use your keyboard and pointer. Stay at the Mac while it works. Voice 
 
 ## Try it on your Mac
 
-You need macOS 14 or later, Swift 6, Git and Python 3. Install the Xcode command line tools with `xcode-select --install` if needed.
+You need macOS 14 or later, Swift 6, Git and Python 3.8 or later. Install the Xcode command line tools with `xcode-select --install` if needed.
 
 ```sh
 git clone https://github.com/eytanyariv-jpg/open-jarvis.git
 cd open-jarvis
+./setup.sh --check
 ./setup.sh
 ```
+
+Run `./setup.sh --check` on its own to check the tools, app destination and profile. It does not ask for a key, run a connected agent, or change your Jarvis installation. Stop here if you only want to check compatibility.
 
 Setup creates a personal folder at `~/jarvis-home`, saves settings in `~/.config/open-jarvis/jarvis.env` and installs `/Applications/Jarvis.app`. You can skip both API key prompts and the optional local signing identity. Setup stops if a different app already owns that path.
 

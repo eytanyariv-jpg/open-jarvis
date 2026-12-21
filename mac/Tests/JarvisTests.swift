@@ -439,7 +439,9 @@ import Testing
     private func isNothing(_ gate: inout MicGate, sound: Bool) -> Bool { gate.pass(chunk, isSound: sound) == .nothing }
 }
 
-@Suite struct LiveMachineTests {
+// Screen capture and the frontmost app are real user data, even in a disposable profile.
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["JARVIS_MACHINE_TESTS"] == "1"))
+struct LiveMachineTests {
     /// Needs Screen Recording for the app running the tests.
     @Test(.enabled(if: CGPreflightScreenCaptureAccess())) func capturesTheScreen() async throws {
         let frame = try await Screen.capture()
