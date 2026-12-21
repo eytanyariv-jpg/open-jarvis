@@ -1,9 +1,8 @@
+import CryptoKit
 import Foundation
 
-/// Everything Jarvis can know about the user, in one search: the brain (~/jarvis-home/brain, or
-/// JARVIS_BRAIN), the memory notes (~/jarvis-home/memory, or JARVIS_MEMORY), the profile, meeting prep and transcripts, Jarvis's
-/// own notes, and what was said on past calls. All local files, so a lookup takes milliseconds
-/// and never needs the back office.
+/// Searches this profile's folders, notes and past calls. The optional company
+/// endpoint gets the query and recognized names, never the local passages.
 enum Knowledge {
     /// Markdown folders, in the order they are trusted when hits score the same.
     nonisolated static var folders: [(label: String, url: URL)] {
@@ -36,50 +35,124 @@ enum Knowledge {
         return trimmed.isEmpty ? nil : String(trimmed.prefix(6000))
     }
 
-    struct Hit: Equatable {
+    struct Hit: Equatable, Sendable {
         var source: String
         var score: Int
         var text: String
     }
 
-    /// The best passages for the query across every source, most relevant first.
-    @MainActor static func lookup(_ query: String, limit: Int = 8) -> String {
-        let asked = terms(query)
-        guard !asked.isEmpty else { return "Say what to look up: a person, client, project, place or topic." }
-        // Dictation writes "clause" for Klaus, so names that sound the same count too.
-        let alike = soundAlikes(asked, in: folders.map(\.url))
-        let words = asked.map { alike[$0]?.lowercased() ?? $0 }
-        var hits = folders.flatMap { search(words, in: $0.url, label: $0.label) }
-        hits += JarvisNotes.shared.search(query, limit: 5).map { Hit(source: "note: \($0.title)", score: 5, text: $0.text) }
-        hits += pastTalks(words)
-        let best = hits.sorted { $0.score > $1.score }.prefix(limit)
-        guard !best.isEmpty else { return "Nothing about \"\(query)\" in his brain, memory, notes, meetings or past calls. Try fewer or other words, or ask_jarvis to check Notion and the repos." }
-        let heard = asked.compactMap { word in alike[word].map { "\"\(word)\" is probably \($0), misheard." } }
-        return (heard + best.map { "[\($0.source)]\n\($0.text)" }).joined(separator: "\n\n")
+    struct Document {
+        let label: String
+        let name: String
+        let text: String
     }
 
-    /// Names in his files that sound like a word he said but are spelled another way. A word that
-    /// is itself a name there is left alone.
-    nonisolated static func soundAlikes(_ words: [String], in folders: [URL], maxFiles: Int = 600) -> [String: String] {
+    /// A new snapshot for each request keeps spelling and results consistent, even if a file
+    /// changes mid-search. Limit concurrent memory use by reading one query at a time.
+    private static let reader = Reader()
+    private actor Reader {
+        func lookup(_ query: String, terms: [String], notes: [Hit], key: SymmetricKey?) throws -> (text: String, names: [String]) {
+            let snapshot = try Knowledge.readDocuments(in: Knowledge.folders)
+            let alike = try Knowledge.soundAlikes(terms, in: snapshot.documents)
+            let words = terms.map { alike[$0]?.lowercased() ?? $0 }
+            let files = try Knowledge.search(words, in: snapshot.documents, limit: 8)
+            try Task.checkCancellation()
+            let logs = ImprovementLog.export(days: 30, key: key)
+            let calls = try Knowledge.pastTalks(words, lines: logs)
+            let best = (files + notes + calls).sorted { $0.score > $1.score }.prefix(8)
+            var sections = terms.compactMap { word in alike[word].map { "\"\(word)\" is probably \($0), misheard." } }
+            if best.isEmpty {
+                sections.append("Nothing about \"\(query)\" in the sources searched. Try fewer or different words.")
+            } else {
+                sections += best.map { "[\($0.source)]\n\($0.text)" }
+            }
+            if snapshot.incomplete {
+                sections.append("Some files were unreadable or exceeded the local search limits. Results may be incomplete.")
+            }
+            return (sections.joined(separator: "\n\n"), alike.values.sorted())
+        }
+    }
+
+    /// Cap the read itself in case a file grows after enumeration. Refuse a symlink even
+    /// if it replaced a regular file between the directory walk and the open.
+    private static func readFile(_ file: URL, _ limit: Int) throws -> Data {
+        let descriptor = open(file.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard descriptor >= 0 else { throw CocoaError(.fileReadUnknown) }
+        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+        defer { try? handle.close() }
+        var info = stat()
+        guard fstat(descriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG else {
+            throw CocoaError(.fileReadUnknown)
+        }
+        return try handle.read(upToCount: limit + 1) ?? Data()
+    }
+
+    /// Read only visible, regular text files. A configured folder may itself be a symlink,
+    /// but a link inside it must not bring an unrelated file into a request.
+    nonisolated static func readDocuments(
+        in folders: [(label: String, url: URL)], maxFiles: Int = 600,
+        maxFileBytes: Int = 2 * 1024 * 1024, byteBudget: Int = 32 * 1024 * 1024,
+        read: (URL, Int) throws -> Data = readFile
+    ) throws -> (documents: [Document], incomplete: Bool) {
+        var documents: [Document] = []
+        var visited = Set<URL>()
+        var incomplete = false
+        var remaining = byteBudget
+        let keys: Set<URLResourceKey> = [.isSymbolicLinkKey, .isRegularFileKey, .fileSizeKey]
+        for (label, root) in folders {
+            try Task.checkCancellation()
+            let base = root.resolvingSymlinksInPath()
+            guard let walker = FileManager.default.enumerator(at: base, includingPropertiesForKeys: Array(keys),
+                options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { continue }
+            var files: [URL] = []
+            for case let file as URL in walker {
+                try Task.checkCancellation()
+                guard ["md", "txt"].contains(file.pathExtension.lowercased()),
+                      let info = try? file.resourceValues(forKeys: keys),
+                      info.isRegularFile == true, info.isSymbolicLink != true,
+                      !visited.contains(file) else { continue }
+                guard files.count < maxFiles else { incomplete = true; break }
+                files.append(file)
+                visited.insert(file)
+            }
+            for file in files.sorted(by: { $0.path < $1.path }) {
+                try Task.checkCancellation()
+                let allowance = min(remaining, maxFileBytes)
+                guard let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+                      size <= allowance, let data = try? read(file, allowance), data.count <= allowance,
+                      let text = String(data: data, encoding: .utf8) else {
+                    incomplete = true
+                    continue
+                }
+                remaining -= data.count
+                documents.append(Document(label: label, name: file.deletingPathExtension().lastPathComponent, text: text))
+            }
+        }
+        try Task.checkCancellation()
+        return (documents, incomplete)
+    }
+
+    /// Dictation can write "clause" for Klaus. Leave a correctly spelled name alone.
+    nonisolated static func soundAlikes(_ words: [String], in documents: [Document]) throws -> [String: String] {
         let wanted = Dictionary(words.filter { $0.count >= 4 && $0.allSatisfy(\.isLetter) }.map { (sound($0), $0) }, uniquingKeysWith: { first, _ in first })
         guard !wanted.isEmpty else { return [:] }
         var counts: [String: [String: Int]] = [:]
-        for folder in folders {
-            guard let walker = FileManager.default.enumerator(at: folder.resolvingSymlinksInPath(), includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) else { continue }
-            var seen = 0
-            for case let file as URL in walker where ["md", "txt"].contains(file.pathExtension.lowercased()) {
-                seen += 1
-                if seen > maxFiles { break }
-                guard let text = try? String(contentsOf: file, encoding: .utf8) else { continue }
-                var before: Character = "."
-                for token in text.split(whereSeparator: { !$0.isLetter && !".!?\n#-*|:>".contains($0) }) {
-                    let name = token.filter(\.isLetter)
-                    // A capital at the start of a sentence says nothing.
-                    let starts = !before.isLetter || !(token.first?.isLetter ?? false)
-                    before = token.last ?? "."
-                    guard !starts, let first = name.first, first.isUppercase, name.dropFirst().allSatisfy(\.isLowercase), let word = wanted[sound(String(name))] else { continue }
-                    counts[word, default: [:]][String(name), default: 0] += 1
-                }
+        var sounds: [String: String] = [:]
+        for document in documents {
+            try Task.checkCancellation()
+            var before: Character = "."
+            for token in document.text.split(whereSeparator: { !$0.isLetter && !".!?\n#-*|:>".contains($0) }) {
+                // Sentence starts are not evidence of a proper name.
+                let candidate = before.isLetter && token.first?.isUppercase == true
+                before = token.last ?? "."
+                guard candidate else { continue }
+                try Task.checkCancellation()
+                let name = String(token.filter(\.isLetter))
+                guard name.utf8.count <= 128, name.dropFirst().allSatisfy(\.isLowercase) else { continue }
+                let code = sounds[name] ?? sound(name)
+                if sounds.count < 2048 { sounds[name] = code }
+                guard let word = wanted[code] else { continue }
+                counts[word, default: [:]][name, default: 0] += 1
             }
         }
         return counts.compactMapValues { names in names.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key }
@@ -97,12 +170,17 @@ enum Knowledge {
 
     /// Local passages plus an optional company memory search: POST {"q", "k"} with Bearer JARVIS_RECALL_KEY
     /// to JARVIS_RECALL_URL, answering {"context": "..."}. Skipped when either is unset or it is slow.
-    @MainActor static func lookupAll(_ query: String) async -> String {
-        let local = lookup(query)
-        // The company search gets the real name too, next to the word he was heard to say.
-        let names = soundAlikes(terms(query), in: folders.map(\.url)).values.sorted()
-        guard let company = await company(([query] + names).joined(separator: " ")) else { return local }
-        return "[company memory]\n\(company)\n\n\(local)"
+    @MainActor static func lookupAll(_ query: String) async throws -> String {
+        try Task.checkCancellation()
+        let asked = terms(query)
+        guard !asked.isEmpty else { return "Say what to look up: a person, client, project, place or topic." }
+        let notes = JarvisNotes.shared.search(query, limit: 5).map { Hit(source: "note: \($0.title)", score: 5, text: $0.text) }
+        let local = try await reader.lookup(query, terms: asked, notes: notes, key: ActivityMemory.key())
+        try Task.checkCancellation()
+        let remote = await company(([query] + local.names).joined(separator: " "))
+        try Task.checkCancellation()
+        guard let remote else { return local.text }
+        return "[company memory]\n\(remote)\n\n\(local.text)"
     }
 
     nonisolated static func company(_ query: String) async -> String? {
@@ -130,20 +208,16 @@ enum Knowledge {
             .map(String.init).filter { $0.count >= 2 && !skip.contains($0) }
     }
 
-    /// Paragraphs of the folder's Markdown files, scored by how many query words they hold.
-    nonisolated static func search(_ words: [String], in folder: URL, label: String, maxFiles: Int = 600) -> [Hit] {
-        guard let walker = FileManager.default.enumerator(at: folder.resolvingSymlinksInPath(), includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles]) else { return [] }
+    /// Stable ties follow the configured folder order, then filename and paragraph.
+    nonisolated static func search(_ words: [String], in documents: [Document], limit: Int) throws -> [Hit] {
         var hits: [Hit] = []
-        var seen = 0
-        for case let file as URL in walker {
-            guard ["md", "txt"].contains(file.pathExtension.lowercased()) else { continue }
-            seen += 1
-            if seen > maxFiles { break }
-            guard let text = try? String(contentsOf: file, encoding: .utf8) else { continue }
-            let name = file.deletingPathExtension().lastPathComponent
-            hits += passages(text, words: words, nameBonus: score(name.lowercased(), words)).map {
-                Hit(source: "\(label): \(name)", score: $0.score, text: $0.text)
-            }
+        for document in documents {
+            try Task.checkCancellation()
+            let bonus = score(document.name.lowercased(), words)
+            let matches = passages(document.text, words: words, nameBonus: bonus)
+            guard !matches.isEmpty else { continue }
+            hits += matches.map { Hit(source: "\(document.label): \(document.name)", score: $0.score, text: $0.text) }
+            hits = Array(hits.sorted { $0.score > $1.score }.prefix(limit))
         }
         return hits
     }
@@ -156,7 +230,7 @@ enum Knowledge {
             let found = score(trimmed.lowercased(), words)
             guard found > 0 else { return nil }
             // Every word present beats many hits of one word.
-            let all = words.allSatisfy { trimmed.lowercased().contains($0) } ? 10 : 0
+            let all = found == 2 * words.count ? 10 : 0
             return (found + all + nameBonus, excerpt(trimmed, words: words))
         }
     }
@@ -178,8 +252,9 @@ enum Knowledge {
     }
 
     /// What he asked and Jarvis answered on earlier calls (the improvement log, 30 days).
-    @MainActor static func pastTalks(_ words: [String]) -> [Hit] {
-        ImprovementLog.export(days: 30).compactMap { line -> Hit? in
+    nonisolated static func pastTalks(_ words: [String], lines: [String]) throws -> [Hit] {
+        try lines.compactMap { line -> Hit? in
+            try Task.checkCancellation()
             guard let json = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
                   ["request", "reply", "lesson"].contains(json["event"] as? String ?? ""),
                   let text = json["text"] as? String, !text.isEmpty else { return nil }

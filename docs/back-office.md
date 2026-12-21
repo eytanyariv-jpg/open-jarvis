@@ -16,6 +16,8 @@ Set `JARVIS_BACKOFFICE=t3` and install [T3 Code](https://github.com/pingdotgg/t3
 
 ## Optional company search
 
+Each local lookup reads a fresh copy of visible Markdown and text files. It skips links inside a folder and limits a search to 600 files per folder, 2 MiB per file and 32 MiB of file content overall. If a limit is reached, Jarvis marks the result as incomplete. Split large transcripts into smaller files and keep your search folders focused.
+
 Local lookup can also send a query and possible name matches to a service you run. Configure `JARVIS_RECALL_URL` with a trusted HTTPS address and `JARVIS_RECALL_KEY` with a dedicated credential. The service accepts a POST body such as `{"q":"blue pools","k":6}` and returns `{"context":"..."}`. Credentials travel in the Authorization header. Leave these settings empty for local search only.
 
 ## Optional phone relay
