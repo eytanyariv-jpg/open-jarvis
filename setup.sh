@@ -13,21 +13,41 @@ ask() { local prompt=$1 default=${2:-} answer; read -r -p "$prompt${default:+ [$
 has() { [ -f "$env_file" ] && grep -q "^$1=" "$env_file"; }
 put() { has "$1" || printf '%s="%s"\n' "$1" "${2//\"/}" >> "$env_file"; }
 
-[ "$(uname)" = Darwin ] || { echo "Jarvis for Mac needs macOS 14 or later."; exit 1; }
+usage() {
+    echo "Usage: ./setup.sh [--check]"
+    echo "Use --check to verify the tools, app destination and profile without installing."
+}
+if (( $# > 1 )); then usage >&2; exit 2; fi
+check_only=false
+if (( $# )); then
+    case "$1" in
+        --check) check_only=true ;;
+        --help|-h) usage; exit 0 ;;
+        *) usage >&2; exit 2 ;;
+    esac
+fi
 
-say "1/4 Checking tools"
-command -v swift >/dev/null || { echo "Install the Xcode command line tools first: xcode-select --install"; exit 1; }
-command -v python3 >/dev/null || { echo "Install Python 3 to prepare the home folder."; exit 1; }
+fail() { printf '%s\n' "$1" >&2; exit 1; }
+[ "$(uname)" = Darwin ] || fail "Jarvis for Mac needs macOS 14 or later."
+system=$(sw_vers -productVersion)
+[[ "$system" =~ ^[0-9]+\. ]] && [ "${system%%.*}" -ge 14 ] || fail "Update to macOS 14 or later."
+
+say "Checking this Mac"
+echo "macOS $system"
+command -v swift >/dev/null || fail "Install the Xcode command line tools with xcode-select --install."
+version=$(swift --version 2>/dev/null) || fail "Check the active Xcode toolchain with xcode-select -p."
+[[ "$version" =~ Swift[[:space:]]version[[:space:]]([0-9]+) ]] && [ "${BASH_REMATCH[1]}" -ge 6 ] ||
+    fail "Select a toolchain with Swift 6 or later."
+echo "Swift ${BASH_REMATCH[1]}"
+python3 -ISB -c 'import sys; sys.exit(sys.version_info < (3, 8))' 2>/dev/null ||
+    fail "Install Python 3.8 or later to prepare the home folder."
+echo "Python 3 found"
+# Reuse the installer's identity, signature, symlink and running app checks.
 swift "$root/mac/scripts/install.swift" --check /Applications
-echo "swift: $(swift --version 2>/dev/null | head -1)"
-if command -v claude >/dev/null; then echo "claude: $(claude --version 2>/dev/null | head -1)"
-else echo "Claude Code isn't installed. The back office needs it: https://docs.claude.com/en/docs/claude-code (then run 'claude' once to sign in)."; fi
-command -v t3 >/dev/null && echo "t3: found (you can use the T3 Code back office instead; see docs/back-office.md)"
 
-say "2/4 About you (Jarvis uses this in every prompt; edit later in $env_file)"
-if [ -L "$config" ] || [ -L "$env_file" ]; then
-    echo "Choose a regular settings folder and file for Open Jarvis." >&2
-    exit 1
+if [[ -L "$config" || -L "$env_file" || ( -e "$config" && ! -d "$config" ) ||
+      ( -e "$env_file" && ( ! -f "$env_file" || ! -r "$env_file" ) ) ]]; then
+    fail "Choose a regular, readable settings file and folder for Open Jarvis."
 fi
 # Interpret the path as data. Never source or evaluate the settings file.
 saved_home=$(sed -n 's/^JARVIS_HOME=//p' "$env_file" 2>/dev/null | head -1 | tr -d '"' || true)
@@ -41,6 +61,26 @@ if [ -L "$home_dir" ] || { [ -e "$home_dir" ] && ! [ -d "$home_dir" ]; }; then
     echo "Choose an ordinary directory for JARVIS_HOME." >&2
     exit 1
 fi
+for tool in claude t3; do
+    if command -v "$tool" >/dev/null; then echo "Optional $tool command found."
+    else echo "Optional $tool command missing. See docs/back-office.md to set it up."; fi
+done
+if $check_only; then
+    if [ -e "$env_file" ]; then
+        echo "Existing settings found."
+        if [ "$(stat -f %Lp "$env_file")" != 600 ]; then
+            echo "Review settings permissions. Setup will make this file private to your account."
+        fi
+    else
+        echo "Setup would create a settings file."
+    fi
+    if [ -d "$home_dir" ]; then echo "Setup would keep the existing personal folder."
+    else echo "Setup would create a personal folder."; fi
+    echo "Checks passed. Run ./setup.sh to install."
+    exit 0
+fi
+
+say "About you"
 mkdir -p "$config"; chmod 700 "$config"; touch "$env_file"; chmod 600 "$env_file"
 if has JARVIS_USER_NAME; then echo "Keeping your existing profile."
     name=""; about=""; goal=""
@@ -56,7 +96,7 @@ fi
 put JARVIS_BACKOFFICE claude
 put JARVIS_HOME "$home_dir"
 
-say "3/4 Home folder for the back office: $home_dir"
+say "Home folder for the back office"
 if [ -d "$home_dir" ]; then echo "Already there, left as is."
 else
     mkdir -p "$(dirname "$home_dir")"
@@ -86,7 +126,7 @@ if ! has ELEVENLABS_API_KEY; then
 fi
 unset key
 
-say "4/4 Building the menu bar app"
+say "Building the menu bar app"
 cd "$root/mac"
 if ! security find-identity -p codesigning 2>/dev/null | grep -q "Open Jarvis Local Signing"; then
     echo "A local signing identity in your login keychain can keep app permissions stable after updates."

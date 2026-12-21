@@ -10,4 +10,5 @@ mkdir -p "$profile/.config/open-jarvis"
 head -c 32 /dev/urandom > "$profile/.config/open-jarvis/vault.key"
 env -i PATH="$PATH" HOME="$profile" CFFIXED_USER_HOME="$profile" \
     TMPDIR="${TMPDIR:-/tmp}" JARVIS_LIVE_TESTS="${JARVIS_LIVE_TESTS:-0}" \
+    JARVIS_MACHINE_TESTS="${JARVIS_MACHINE_TESTS:-0}" \
     swift test -j 2 --no-parallel "$@"
