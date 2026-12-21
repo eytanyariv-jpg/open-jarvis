@@ -12,9 +12,10 @@ cd mac
 swift build
 ./scripts/test.sh
 ./scripts/test-install.sh
+./scripts/test-bundle.sh
 ```
 
-Setup tests use a disposable home and stand in for system installation commands. The Swift suite uses an isolated profile and a disposable vault key. By default it skips the real screen, frontmost app and provider checks. The installer tests use signed fixtures in a temporary directory. None needs an API account.
+Setup tests use a disposable home and stand in for system installation commands. The Swift suite uses an isolated profile and a disposable vault key. By default it skips the real screen, frontmost app and provider checks. The installer tests use signed fixtures in a temporary directory. The packaging test compiles two tiny executables into a shared output path to check that the final app retains both architectures. None needs an API account.
 
 To exercise screen capture and Accessibility on an unlocked Mac with a display, close private windows and run `JARVIS_MACHINE_TESTS=1 ./scripts/test.sh --filter LiveMachineTests` from `mac`. The checks need the corresponding system permissions and can read the current screen and frontmost app. Check the test log for skips. This switch leaves network tests off.
 

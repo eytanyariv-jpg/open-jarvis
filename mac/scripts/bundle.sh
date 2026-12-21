@@ -1,25 +1,44 @@
 #!/bin/bash
-# Builds .build/Jarvis.app and signs it, without installing it.
-# With --universal it runs on Intel Macs too, which takes twice as long.
+# Package and sign a Mac app without installing it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-name="Open Jarvis Local Signing"
-app=.build/Jarvis.app
+case "$#:$*" in
+    0:) targets=("$(uname -m)") ;;
+    1:--universal) targets=(arm64 x86_64) ;;
+    *) echo "Usage: scripts/bundle.sh [--universal]" >&2; exit 2 ;;
+esac
 
-if [ "${1:-}" = --universal ]; then archs="arm64 x86_64"; else archs=$(uname -m); fi
-binaries=()
-for arch in $archs; do
-    swift build -c release --arch "$arch"
-    binaries+=("$(swift build -c release --arch "$arch" --show-bin-path)/Jarvis")
-done
-
-rm -rf "$app"
+mkdir -p .build
+stage=$(mktemp -d .build/.package.XXXXXXXX)
+trap 'rm -rf -- "$stage"' EXIT
+app="$stage/Jarvis.app"
+binary="$app/Contents/MacOS/Jarvis"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-lipo -create "${binaries[@]}" -output "$app/Contents/MacOS/Jarvis"
-[ -f scripts/AppIcon.icns ] || scripts/make-icon.sh
-cp scripts/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
-cp scripts/Info.plist "$app/Contents/Info.plist"
 
-if security find-identity -p codesigning | grep -q "$name"; then identity="$name"; else identity=-; fi
+# SwiftPM's Xcode backend can reuse the very same Release directory
+# for both architectures. Save the first slice before the next build.
+slices=()
+for target in "${targets[@]}"; do
+    flags=(-c release --arch "$target")
+    swift build "${flags[@]}"
+    product=$(swift build "${flags[@]}" --show-bin-path)
+    cp -X "$product/Jarvis" "$stage/$target"
+    lipo -verify_arch "$target" "$stage/$target"
+    slices+=("$stage/$target")
+done
+lipo -create "${slices[@]}" -output "$binary"
+for target in "${targets[@]}"; do lipo -verify_arch "$target" "$binary"; done
+[ -f scripts/AppIcon.icns ] || scripts/make-icon.sh
+cp -X scripts/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
+cp -X scripts/Info.plist "$app/Contents/Info.plist"
+
+name="Open Jarvis Local Signing"
+if security find-identity -v -p codesigning | grep -Fq "\"$name\""; then identity="$name"; else identity=-; fi
 codesign --force --options runtime --entitlements scripts/Jarvis.entitlements --sign "$identity" "$app"
+codesign --verify --all-architectures --deep --strict "$app"
+
+# Keep a working build available if compilation, assembly or signing fails.
+rm -rf -- .build/Jarvis.app
+mv "$app" .build/Jarvis.app
+echo "Verified .build/Jarvis.app ($(lipo -archs .build/Jarvis.app/Contents/MacOS/Jarvis))"
