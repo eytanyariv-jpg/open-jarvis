@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key><string>local.jarvis.mac</string>
+    <key>CFBundleName</key><string>Jarvis</string>
+    <key>CFBundleExecutable</key><string>Jarvis</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>0.4.0</string>
+    <key>CFBundleVersion</key><string>4</string>
+    <key>LSMinimumSystemVersion</key><string>14.0</string>
+    <key>LSUIElement</key><true/>
+    <key>NSHighResolutionCapable</key><true/>
+    <key>NSSpeechRecognitionUsageDescription</key><string>Jarvis waits for "Hey Jarvis" while disconnected. This happens on your Mac.</string>
+    <key>NSDesktopFolderUsageDescription</key><string>Jarvis saves the screenshots you ask for on your desktop.</string>
+    <key>NSAppleEventsUsageDescription</key><string>Jarvis drives apps like Messages, Notes and Safari in the background so you can keep using your Mac.</string>
+    <key>NSServices</key>
+    <array>
+        <dict>
+            <key>NSMenuItem</key><dict><key>default</key><string>Ask Jarvis</string></dict>
+            <key>NSMessage</key><string>askJarvis</string>
+            <key>NSPortName</key><string>Jarvis</string>
+            <key>NSSendTypes</key><array><string>NSStringPboardType</string></array>
+            <key>NSRequiredContext</key><dict/>
+        </dict>
+        <dict>
+            <key>NSMenuItem</key><dict><key>default</key><string>Rewrite in my voice with Jarvis</string></dict>
+            <key>NSMessage</key><string>rewriteInMyVoice</string>
+            <key>NSPortName</key><string>Jarvis</string>
+            <key>NSSendTypes</key><array><string>NSStringPboardType</string></array>
+            <key>NSRequiredContext</key><dict/>
+        </dict>
+    </array>
+    <key>NSCalendarsFullAccessUsageDescription</key><string>The side pill shows your next meeting with its join link and docs, and tells you a few minutes before it starts.</string>
+    <key>NSCalendarsUsageDescription</key><string>The side pill shows your next meeting with its join link and docs, and tells you a few minutes before it starts.</string>
+    <key>NSMicrophoneUsageDescription</key><string>Jarvis listens for what you want it to do.</string>
+</dict>
+</plist>

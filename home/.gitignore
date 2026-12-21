@@ -1,0 +1,3 @@
+work/*
+!work/README.md
+.mcp.json

@@ -1,0 +1,36 @@
+{
+  "permissions": {
+    "allow": [
+      "Read",
+      "Glob",
+      "Grep",
+      "WebSearch",
+      "WebFetch",
+      "Edit(memory/**)",
+      "Edit(brain/**)",
+      "Edit(work/**)",
+      "Write(memory/**)",
+      "Write(work/**)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(ls:*)",
+      "Bash(node .claude/skills/big-task/shoot.cjs:*)"
+    ],
+    "deny": [
+      "Bash(rm -rf:*)",
+      "Bash(sudo:*)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git reset --hard:*)",
+      "Bash(vercel deploy:*)",
+      "Bash(security find-generic-password:*)",
+      "Read(~/.ssh/**)",
+      "Read(~/.config/jarvis/jarvis.env)",
+      "Read(~/.config/jarvis/vault.key)",
+      "Read(~/.config/open-jarvis/jarvis.env)",
+      "Read(~/.config/open-jarvis/vault.key)",
+      "Read(~/.aws/**)"
+    ]
+  }
+}
