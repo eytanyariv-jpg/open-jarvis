@@ -8,14 +8,14 @@ Run these commands from the repository root on a Mac with Swift 6 and the Xcode 
 
 ```sh
 ./scripts/test-setup.sh
-./scripts/test-routines.sh
+./scripts/test-routines.sh  # Uses a temporary home and a fake scheduler.
 cd mac
 swift build
 ./scripts/test.sh
 ./scripts/test-install.sh
 ```
 
-Routine tests use a disposable home and a fake scheduler. Setup tests use a disposable home and stand in for system installation commands. The Swift suite uses an isolated profile and a disposable vault key. The installer tests use signed fixtures in a temporary directory. None needs an API account.
+Setup tests use a disposable home and stand in for system installation commands. The Swift suite uses an isolated profile and a disposable vault key. The installer tests use signed fixtures in a temporary directory. None needs an API account.
 
 To include the optional Gemini check with a deliberately invalid key, run `JARVIS_LIVE_TESTS=1 ./scripts/test.sh` from `mac` with network access. To package a release build without installing it, run `./scripts/bundle.sh`. Keep `./setup.sh` and `./scripts/build.sh` out of test runs. They install the app.
 
