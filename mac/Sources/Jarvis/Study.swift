@@ -18,33 +18,33 @@ final class StudyDecks: ObservableObject {
     }
 
     static let shared = StudyDecks()
-    @Published private(set) var cards: [Card] = []
-    private let file: URL?
-    private let key: SymmetricKey?
+    @Published private var storage: StoredRows<Card>
+    var cards: [Card] { storage.values }
+    var warning: String? { storage.warning }
 
     /// Days to wait after a right answer, by box.
     nonisolated static let intervals: [Double] = [0, 1, 3, 7, 14, 30]
     nonisolated static let againAfter: TimeInterval = 10 * 60
 
     init(file: URL? = Vault.folder?.appendingPathComponent("decks.sealed"), key: SymmetricKey? = ActivityMemory.key()) {
-        self.file = file
-        self.key = key
-        cards = Vault.load([Card].self, from: file, key: key) ?? []
+        storage = StoredRows("flashcards", at: file, key: key)
     }
 
-    /// Keeps a deck's cards. Cards it already has keep their progress.
-    func keep(deck: String, _ new: [BoardItem.Flashcard]) {
-        for card in new where !cards.contains(where: { Self.same($0, deck: card.deck ?? deck, front: card.front) }) {
-            cards.append(Card(deck: card.deck ?? deck, front: card.front, back: card.back))
+    @discardableResult
+    func keep(deck: String, _ new: [BoardItem.Flashcard]) -> Bool {
+        var changed = cards
+        for card in new where !changed.contains(where: { Self.same($0, deck: card.deck ?? deck, front: card.front) }) {
+            changed.append(Card(deck: card.deck ?? deck, front: card.front, back: card.back))
         }
-        if cards.count > 3000 { cards.removeFirst(cards.count - 3000) }
-        save()
+        return storage.replace(with: changed)
     }
 
-    func record(deck: String, front: String, knew: Bool, at now: Date = Date()) {
-        guard let index = cards.firstIndex(where: { Self.same($0, deck: deck, front: front) }) else { return }
-        cards[index] = Self.next(cards[index], knew: knew, at: now)
-        save()
+    @discardableResult
+    func record(deck: String, front: String, knew: Bool, at now: Date = Date()) -> Bool {
+        guard let index = cards.firstIndex(where: { Self.same($0, deck: deck, front: front) }) else { return false }
+        var changed = cards
+        changed[index] = Self.next(cards[index], knew: knew, at: now)
+        return storage.replace(with: changed)
     }
 
     /// Where a card goes after an answer. Pure, so it can be tested.
@@ -79,15 +79,12 @@ final class StudyDecks: ObservableObject {
     }
 
     func forget(deck: String) {
-        cards.removeAll { $0.deck.caseInsensitiveCompare(deck) == .orderedSame }
-        save()
+        storage.replace(with: cards.filter { $0.deck.caseInsensitiveCompare(deck) != .orderedSame })
     }
 
     nonisolated private static func same(_ card: Card, deck: String, front: String) -> Bool {
         card.deck.caseInsensitiveCompare(deck) == .orderedSame && card.front == front
     }
-
-    private func save() { Vault.save(cards, to: file, key: key) }
 }
 
 /// The end-of-day card: where the time went, what got done, what's open, what was learned.

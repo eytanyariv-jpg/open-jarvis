@@ -471,7 +471,7 @@ final class MeetingSession: ObservableObject {
 
         stage = .live
         saveTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.save() }
+            MainActor.assumeIsolated { _ = self?.save() }
         }
         onShow?()
     }
@@ -493,7 +493,10 @@ final class MeetingSession: ObservableObject {
         record = self.record ?? record
         record.ended = Date()
         self.record = record
-        save()
+        guard save() else {
+            stage = .failed("Couldn’t save the transcript. Check file access and free space.")
+            return
+        }
         guard record.wordCount >= 8 else {
             stage = .done("Nothing much was said, so there's no summary.")
             return
@@ -566,19 +569,30 @@ final class MeetingSession: ObservableObject {
         let old = savedFile
         record.summary = summary
         self.record = record
-        save()
-        // The name changes once Jarvis titles it; drop the file saved under the old name.
+        guard save() else {
+            stage = .failed("Couldn’t save the meeting summary. Check file access and free space.")
+            return
+        }
+        // Retain the original until the newly titled summary has actually been written.
         if let old, old != savedFile { try? FileManager.default.removeItem(at: old) }
-        file(summary)
-        let mine = summary.actionItems.filter(\.isMine).count
+        let mine: Int
+        do { mine = try file(summary) }
+        catch {
+            stage = .failed("Meeting saved. " + error.localizedDescription)
+            return
+        }
         stage = .done(mine == 0 ? "Saved. No action items for you." : "Saved. \(mine) action item\(mine == 1 ? "" : "s") on your task sheet.")
     }
 
     /// Puts the results where he already looks: task sheet, board, notes.
-    private func file(_ summary: MeetingRecord.Summary) {
+    private func file(_ summary: MeetingRecord.Summary) throws -> Int {
+        var count = 0
         for item in summary.actionItems where item.isMine {
-            let id = JarvisTasks.shared.add(.todo, item.task, state: .waiting)
-            JarvisTasks.shared.update(id, detail: ["From \(summary.title)", item.due].compactMap { $0 }.joined(separator: ", due "))
+            let detail = ["From \(summary.title)", item.due].compactMap { $0 }.joined(separator: ", due ")
+            guard JarvisTasks.shared.add(.todo, item.task, state: .waiting, detail: detail) != nil else {
+                throw ActionError(JarvisTasks.shared.warning ?? "Could not add a task.")
+            }
+            count += 1
         }
         let bullets = summary.actionItems.prefix(6).map { "\($0.task) (\($0.owner.isEmpty ? Settings.userName : $0.owner))" }
         Board.shared.add(BoardItem(title: summary.title, content: .card(kind: "info", body: summary.summary, bullets: bullets, stat: nil)))
@@ -586,11 +600,12 @@ final class MeetingSession: ObservableObject {
         if !summary.decisions.isEmpty { note += "\nDecisions: " + summary.decisions.joined(separator: "; ") }
         if !summary.followUps.isEmpty { note += "\nFollow-ups: " + summary.followUps.joined(separator: "; ") }
         if let savedFile { note += "\nTranscript: \(savedFile.path)" }
-        JarvisNotes.shared.write(title: "Meeting, \(summary.title)", text: note)
+        try JarvisNotes.shared.write(title: "Meeting, \(summary.title)", text: note)
+        return count
     }
 
-    private func save() {
-        guard let record, let folder = MeetingRecord.folder else { return }
+    private func save() -> Bool {
+        guard let record, let folder = MeetingRecord.folder else { return false }
         let manager = FileManager.default
         try? manager.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let file = folder.appendingPathComponent(record.fileName)
@@ -598,8 +613,10 @@ final class MeetingSession: ObservableObject {
             try record.markdown().write(to: file, atomically: true, encoding: .utf8)
             try? manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
             savedFile = file
+            return true
         } catch {
             ImprovementLog.shared.lesson("Meeting file couldn't be saved: \(error.localizedDescription)")
+            return false
         }
     }
 

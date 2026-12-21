@@ -14,6 +14,14 @@ The app runs on your Mac. Connected features can send information to providers y
 
 Your home folder and the settings file are private to your account by default. A program with access to the account may be able to read both encrypted files and their key. Keep the matching `vault.key` with any secured backup. Never post a log export or real configuration as an issue attachment.
 
+## If saved items will not open
+
+Quit any other copies of Jarvis. Keep a private backup of both the settings folder and the support folder before changing anything. Check free space and file permissions. If you moved Macs or restored a backup, make sure the saved files and `vault.key` came from the same profile. Reopen Jarvis after restoring access.
+
+A missing or damaged key can make saved data unreadable. Generating a different key will not recover it. Leave the original files in place. When a note, task or deck cannot be saved, Jarvis keeps the last loaded version visible. A warning about a change elsewhere means you should reopen the app to see the latest saved version before retrying your edit.
+
+Older profiles may contain a readable `notes.json`. Jarvis keeps it if migration fails or two versions of a note conflict. Treat that file as private too.
+
 ## Connected features
 
 * **Claude voice** uses speech recognition on the Mac. Requests can include your words, the current screen, application context, profile, relevant notes and tool results. Claude receives this content. Gemini Live can receive audio when you choose Gemini.

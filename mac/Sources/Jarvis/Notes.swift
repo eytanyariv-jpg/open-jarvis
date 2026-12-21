@@ -14,56 +14,69 @@ final class JarvisNotes: ObservableObject {
     }
 
     static let shared = JarvisNotes()
-    @Published private(set) var notes: [Note] = []
-    private let file: URL?
-    private let key: SymmetricKey?
+    @Published private var storage: StoredRows<Note>
+    var notes: [Note] { storage.values }
+    var warning: String? { storage.warning }
 
     init(file: URL? = Vault.folder?.appendingPathComponent("notes.sealed"), key: SymmetricKey? = ActivityMemory.key()) {
-        self.file = file
-        self.key = key
-        notes = Vault.load([Note].self, from: file, key: key) ?? []
-        // Notes from the first build were plain JSON.
-        if let old = Vault.folder?.appendingPathComponent("notes.json"), file == Vault.folder?.appendingPathComponent("notes.sealed"),
-           let data = try? Data(contentsOf: old), let saved = try? JSONDecoder().decode([Note].self, from: data) {
-            notes = saved + notes
-            save()
-            try? FileManager.default.removeItem(at: old)
+        storage = StoredRows("notes", at: file, key: key)
+        guard !storage.needsReload, let file, file.lastPathComponent == "notes.sealed" else { return }
+        let legacy = file.deletingLastPathComponent().appendingPathComponent("notes.json")
+        guard let info = try? FileManager.default.attributesOfItem(atPath: legacy.path),
+              info[.type] as? FileAttributeType == .typeRegular,
+              let data = try? Data(contentsOf: legacy),
+              let old = try? JSONDecoder().decode([Note].self, from: data), !old.isEmpty else { return }
+        // A retry after an interrupted migration must not import the same rows twice.
+        var seen = Dictionary(notes.map { ($0.id, $0) }, uniquingKeysWith: { current, _ in current })
+        var missing: [Note] = []
+        for note in old {
+            if let current = seen[note.id] {
+                guard current == note else { return } // Keep both files for recovery.
+            } else {
+                missing.append(note)
+                seen[note.id] = note
+            }
         }
+        guard storage.replace(with: missing + notes),
+              (try? Data(contentsOf: legacy)) == data else { return }
+        try? FileManager.default.removeItem(at: legacy)
     }
 
-    /// Adds a note, or adds to the one with the same title.
+    /// Commit an entire edit at once, including a replacement procedure.
     @discardableResult
-    func write(title: String, text: String) -> Note {
+    func write(title: String, text: String, replacing: Bool = false) throws -> Note {
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let index = notes.firstIndex(where: { $0.title.caseInsensitiveCompare(title) == .orderedSame }) {
-            notes[index].text += "\n" + text
-            notes[index].date = Date()
-            let note = notes.remove(at: index)
-            notes.insert(note, at: 0)
-        } else {
-            notes.insert(Note(title: title, text: text), at: 0)
-            if notes.count > 500 { notes.removeLast() }
+        guard !text.isEmpty, !title.isEmpty else { throw ActionError("A note needs a title and text.") }
+        var updated = notes
+        var note = Note(title: title, text: text)
+        if let index = updated.firstIndex(where: { $0.title.caseInsensitiveCompare(title) == .orderedSame }) {
+            note = updated.remove(at: index)
+            note.text = replacing ? text : note.text + "\n" + text
+            note.date = Date()
         }
-        save()
-        return notes[0]
+        updated.insert(note, at: 0)
+        guard storage.replace(with: updated) else { throw ActionError(warning ?? "Note was not saved.") }
+        return note
     }
 
-    func remove(_ id: UUID) { notes.removeAll { $0.id == id }; save() }
+    func remove(_ id: UUID) { storage.replace(with: notes.filter { $0.id != id }) }
 
-    /// "Forget that": drops the last line written to the newest note, or the note if that was all
-    /// of it. What was forgotten, or nil when there are no notes.
     @discardableResult
-    func forgetLast() -> String? {
-        guard !notes.isEmpty else { return nil }
-        var lines = notes[0].text.components(separatedBy: "\n")
+    func forgetLast() throws -> String? {
+        guard !notes.isEmpty else {
+            if let warning { throw ActionError(warning) }
+            return nil
+        }
+        var updated = notes
+        var lines = updated[0].text.components(separatedBy: "\n")
         let gone = lines.removeLast()
         if lines.allSatisfy({ $0.trimmingCharacters(in: .whitespaces).isEmpty }) {
-            notes.removeFirst()
+            updated.removeFirst()
         } else {
-            notes[0].text = lines.joined(separator: "\n")
+            updated[0].text = lines.joined(separator: "\n")
         }
-        save()
+        guard storage.replace(with: updated) else { throw ActionError(warning ?? "Note was not changed.") }
         return gone
     }
 
@@ -75,15 +88,16 @@ final class JarvisNotes: ObservableObject {
             return words.allSatisfy { hay.contains($0) }
         }.prefix(limit))
     }
-
-    private func save() { Vault.save(notes, to: file, key: key) }
 }
 
 struct NotesView: View {
     @ObservedObject var notes: JarvisNotes
 
     var body: some View {
-        if notes.notes.isEmpty {
+        if let warning = notes.warning {
+            Label(warning, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.orange)
+        }
+        if notes.notes.isEmpty && notes.warning == nil {
             VStack(alignment: .leading, spacing: 8) {
                 Text("No notes yet").font(.system(size: 17, weight: .medium))
                 Text("Jarvis writes down ideas, decisions and what you learn here, on its own")

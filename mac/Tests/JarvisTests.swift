@@ -1052,9 +1052,9 @@ private final class FakeClaude: @unchecked Sendable {
         defer { try? FileManager.default.removeItem(at: file) }
         let key = SymmetricKey(size: .bits256)
         let notes = JarvisNotes(file: file, key: key)
-        notes.write(title: "Pricing ideas", text: "Tiered by locations")
-        notes.write(title: "Other", text: "x")
-        notes.write(title: "pricing ideas", text: "Annual discount")
+        try notes.write(title: "Pricing ideas", text: "Tiered by locations")
+        try notes.write(title: "Other", text: "x")
+        try notes.write(title: "pricing ideas", text: "Annual discount")
         #expect(notes.notes.count == 2)
         #expect(notes.notes[0].text == "Tiered by locations\nAnnual discount")
         #expect(notes.search("annual").count == 1)
@@ -1787,15 +1787,15 @@ private final class FakeClaude: @unchecked Sendable {
 }
 
 @Suite struct UpgradeBatchSevenTests {
-    @Test @MainActor func forgetLastLine() {
+    @Test @MainActor func forgetLastLine() throws {
         let notes = JarvisNotes(file: nil)
-        _ = notes.write(title: "Ideas", text: "one")
-        _ = notes.write(title: "Ideas", text: "two")
-        #expect(notes.forgetLast() == "two")
+        try notes.write(title: "Ideas", text: "one")
+        try notes.write(title: "Ideas", text: "two")
+        #expect(try notes.forgetLast() == "two")
         #expect(notes.notes.first?.text == "one")
-        #expect(notes.forgetLast() == "one")
+        #expect(try notes.forgetLast() == "one")
         #expect(notes.notes.isEmpty)
-        #expect(notes.forgetLast() == nil)
+        #expect(try notes.forgetLast() == nil)
     }
 
     @Test func forgetAndStatsAreInstant() {
