@@ -2025,10 +2025,11 @@ private final class FakeClaude: @unchecked Sendable {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         try "# Leads\n\nA plumbing lead is Klaus Weber. Class starts at nine. We met Marcus and Klaus on Friday, close to noon.".write(to: folder.appendingPathComponent("leads.md"), atomically: true, encoding: .utf8)
-        #expect(Knowledge.soundAlikes(["clause", "plumbing"], in: [folder]) == ["clause": "Klaus"])
-        #expect(Knowledge.soundAlikes(["claus"], in: [folder]) == ["claus": "Klaus"])
+        let files = try Knowledge.readDocuments(in: [("memory", folder)]).documents
+        #expect(try Knowledge.soundAlikes(["clause", "plumbing"], in: files) == ["clause": "Klaus"])
+        #expect(try Knowledge.soundAlikes(["claus"], in: files) == ["claus": "Klaus"])
         // Right already, or nothing like it.
-        #expect(Knowledge.soundAlikes(["klaus", "marcus", "close", "class", "friday"], in: [folder]).isEmpty)
+        #expect(try Knowledge.soundAlikes(["klaus", "marcus", "close", "class", "friday"], in: files).isEmpty)
     }
 
     @Test func searchesMarkdownFolders() throws {
@@ -2037,7 +2038,8 @@ private final class FakeClaude: @unchecked Sendable {
         defer { try? FileManager.default.removeItem(at: folder) }
         try "# Clients\n\nDana runs Blue Pools in Austin.".write(to: folder.appendingPathComponent("clients.md"), atomically: true, encoding: .utf8)
         try "unrelated".write(to: folder.appendingPathComponent("other.md"), atomically: true, encoding: .utf8)
-        let hits = Knowledge.search(["dana", "pools"], in: folder, label: "memory")
+        let files = try Knowledge.readDocuments(in: [("memory", folder)]).documents
+        let hits = try Knowledge.search(["dana", "pools"], in: files, limit: 8)
         #expect(hits.map(\.source) == ["memory: clients"])
     }
 }
