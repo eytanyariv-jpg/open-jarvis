@@ -8,6 +8,7 @@ Run these commands from the repository root on a Mac with Swift 6 and the Xcode 
 
 ```sh
 ./scripts/test-setup.sh
+./scripts/test-routines.sh  # Uses a temporary home and a fake scheduler.
 cd mac
 swift build
 ./scripts/test.sh

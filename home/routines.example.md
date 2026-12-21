@@ -9,6 +9,19 @@ Setup leaves routines off. These examples use your Mac’s local time. Review th
 | End of day | Weekdays at 18:00 | `end-of-day` |
 | Weekly review | Fridays at 16:00 | `weekly-review` |
 
+## Check a schedule without enabling it
+
+Run these commands from the root of the clone. They neither register a job nor call Claude Code.
+
+```sh
+scripts/add-routine.sh --list
+scripts/add-routine.sh --preview morning-brief "30 7 * * 1-5" "Use the morning-brief skill."
+```
+
+The preview checks the same schedule and prompt format used during installation. It shows weekdays, the next matching local clock time and any existing file with that name. The example matches Monday through Friday at 07:30. Midnight is hour 0 and Sunday is 0 or 7.
+
+The list reads local routine files. It omits prompts and does not check whether macOS loaded the jobs. A clock match does not guarantee execution. Sleep, a time change or a signed out account can affect when a job runs. Check any separate schedules on your server.
+
 ## Use Claude Code on this Mac
 
 Run a skill manually in your personal folder first. Make sure you want it to run with your account and check the result. Using Claude Code can incur charges.
