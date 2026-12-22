@@ -59,6 +59,6 @@ enum Tour {
 
     @MainActor static func show() -> String {
         Board.shared.add(BoardItem(title: "Things to try", content: .card(kind: "idea", body: "Say or type any of these.", bullets: tryThese, stat: nil)))
-        return "A card with things to try is on the board. Give him a 20-second spoken tour of the three most useful, then stop."
+        return "A card with things to try is on the board. Give them a 20-second spoken tour of the three most useful, then stop."
     }
 }

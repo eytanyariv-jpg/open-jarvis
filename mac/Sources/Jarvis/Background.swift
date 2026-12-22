@@ -47,7 +47,7 @@ final class BackgroundHands {
     func elements(of name: String) async throws -> String {
         let app = try await app(name)
         if StrayClick.promptOwners.contains(app.executableURL?.lastPathComponent ?? app.localizedName ?? "") {
-            throw ActionError("That is a macOS permission or password prompt. Only he answers those. Tell him it's waiting for him.")
+            throw ActionError("That is a macOS permission or password prompt. Only the user answers those. Tell them it's waiting for them.")
         }
         let pid = app.processIdentifier
         let found = await Task.detached(priority: .userInitiated) { Self.walk(pid: pid) }.value
@@ -201,7 +201,7 @@ final class BackgroundHands {
             try? await Task.sleep(nanoseconds: 800_000_000)
         }
         if let blocked = Self.targets(of: source).first(where: { !Self.mayAutomate($0) }) {
-            throw ActionError("Jarvis isn't allowed to control \(blocked) yet, and running this would put a permission prompt in front of him. Do it another way, or tell him he can allow it in System Settings > Privacy & Security > Automation.")
+            throw ActionError("Jarvis isn't allowed to control \(blocked) yet, and running this would put a permission prompt in front of them. Do it another way, or tell them they can allow it in System Settings > Privacy & Security > Automation.")
         }
         return try await Task.detached(priority: .userInitiated) {
             let process = Process()
@@ -264,7 +264,7 @@ final class BackgroundHands {
         }
         let risky = ["send", "delete", "empty trash", "move to trash", "remove", "purchase", "buy"]
         if !confirmed, let hit = risky.first(where: { text.range(of: "\\b\($0)\\b", options: .regularExpression) != nil }) {
-            throw ActionError("This script would \(hit). If it's a message to a client, lead, investor or anyone outside, money, or hard to undo, ask the user first and run it again with confirmed true after their yes. If it's a personal message he asked you to send, run it again with confirmed true.")
+            throw ActionError("This script would \(hit). If it's a message to a client, lead, investor or anyone outside, money, or hard to undo, ask the user first and run it again with confirmed true after their yes. If it's a personal message they asked you to send, run it again with confirmed true.")
         }
     }
 

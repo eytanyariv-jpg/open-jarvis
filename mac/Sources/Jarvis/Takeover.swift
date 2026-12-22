@@ -42,7 +42,7 @@ struct Halt {
         case escape = "The user pressed Esc to stop you. Stop and wait for them."
         case mouse = "The user took the mouse. Stop, leave the screen to them and say nothing until they ask for something."
         case typing = "The user stopped you to type something. Say nothing and wait for it."
-        case name = "The user said your name to stop you. Drop what you were doing and listen to what he says next."
+        case name = "The user said your name to stop you. Drop what you were doing and listen to what they say next."
 
         /// Only Esc and his saying "Jarvis" mean "be quiet". Otherwise the hands stop and the sentence is finished,
         /// because a voice that breaks off sounds like a fault.

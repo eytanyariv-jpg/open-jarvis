@@ -315,7 +315,7 @@ final class Computer {
             if n == tries / 2 { retry() }
             try await Task.sleep(for: .seconds(pause))
         }
-        throw ActionError("\(title) was started but didn't come to the front, so don't say it's open. It may still be loading: look_again once, then tell him in one sentence.")
+        throw ActionError("\(title) was started but didn't come to the front, so don't say it's open. It may still be loading: look_again once, then tell them in one sentence.")
     }
 
     /// Exact name first, then the shortest installed name containing it ("chrome" finds Google

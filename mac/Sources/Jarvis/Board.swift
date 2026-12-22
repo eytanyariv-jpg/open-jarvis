@@ -100,7 +100,7 @@ final class Board: ObservableObject {
         BoardTabs.shared.tab = .board
         onShow?()
         guard let id, let step = nodes.firstIndex(where: { $0.id == id }) else { return "Whole diagram showing again." }
-        return "Highlighted step \(step + 1) of \(nodes.count): \(nodes[step].label). Explain just this part, then wait for him."
+        return "Highlighted step \(step + 1) of \(nodes.count): \(nodes[step].label). Explain just this part, then wait for them."
     }
 
     /// Reveals a worked solution up to step n (1-based); 0 shows every step.
@@ -114,7 +114,7 @@ final class Board: ObservableObject {
         }
         BoardTabs.shared.tab = .board
         onShow?()
-        return n == 0 ? "All steps showing." : "Showing step \(n) of \(steps.count): \(steps[n - 1].math). Explain only this step, then let him try the next one."
+        return n == 0 ? "All steps showing." : "Showing step \(n) of \(steps.count): \(steps[n - 1].math). Explain only this step, then let them try the next one."
     }
 
     /// Changes a diagram already on the board, the one whose title matches or the newest, in place.

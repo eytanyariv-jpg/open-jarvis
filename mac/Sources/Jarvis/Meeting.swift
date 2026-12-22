@@ -182,8 +182,8 @@ enum MeetingCoach {
     - "ask": a sharp follow-up question \(Settings.userName) could ask next, built on what they just said (dig into numbers, pain, timeline, who decides, what they tried).
     - "say": a point worth bringing up now: a relevant example, a benefit tied to the pain they just named, a way to move to next steps.
     - "fact": a specific fact or number from what you know that helps right now. Never invent one.
-    - "careful": a risk: a promise, a price, a commitment, a claim he can't back, or something they said he missed.
-    Rules: each card under 16 words, written as the words he could say or a crisp cue. Specific to the last minute of talk, never generic advice like "build rapport". Never repeat or reword an earlier card. If they just asked him a question, the first card helps him answer it. If nothing useful to add, reply {"cards": []}.
+    - "careful": a risk: a promise, a price, a commitment, a claim the user can't back, or something the other side said that the user missed.
+    Rules: each card under 16 words, written as the words the user could say or a crisp cue. Specific to the last minute of talk, never generic advice like "build rapport". Never repeat or reword an earlier card. If the other side just asked the user a question, the first card helps the user answer it. If nothing useful to add, reply {"cards": []}.
     """
 
     nonisolated static let summaryPrompt = """

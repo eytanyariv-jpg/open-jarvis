@@ -192,7 +192,7 @@ final class CalendarWatch: ObservableObject {
         return "Before 9 AM: " + found.prefix(5).map { "\(format.string(from: $0.startDate)) \($0.title ?? "Untitled")" }.joined(separator: "; ") + ". Say only this, in a few words."
     }
 
-    nonisolated static let nothingEarly = "Nothing starts before 9 AM, so there is nothing to say about his calendar. Don't mention it."
+    nonisolated static let nothingEarly = "Nothing starts before 9 AM, so there is nothing to say about their calendar. Don't mention it."
 
     nonisolated static func nextNine(after now: Date, calendar: Calendar = .current) -> Date {
         calendar.nextDate(after: now, matching: DateComponents(hour: 9, minute: 0, second: 0), matchingPolicy: .nextTime) ?? now.addingTimeInterval(12 * 3600)
@@ -203,7 +203,7 @@ final class CalendarWatch: ObservableObject {
         // Never raises macOS's prompt from a tool: Jarvis could click Allow on it by itself.
         checkAccess(asking: false)
         guard access == .granted else {
-            return "No calendar access on this Mac yet. Use ask_jarvis for his calendar, and tell him he can click Connect on the side pill's calendar row and then Allow himself."
+            return "No calendar access on this Mac yet. Use ask_jarvis for their calendar, and tell them they can click Connect on the side pill's calendar row and then Allow themselves."
         }
         guard let range = Self.range(day: day, days: days, now: Date()) else {
             return "Couldn't read the day \"\(day ?? "")\". Use today, tomorrow, a weekday or YYYY-MM-DD."
