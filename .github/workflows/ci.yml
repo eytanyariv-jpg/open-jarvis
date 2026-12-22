@@ -14,11 +14,16 @@ concurrency:
 
 jobs:
   mac:
-    name: Build and test
-    runs-on: macos-15
+    name: Build and test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # Xcode 16 without the macOS 26 SDK, and the current toolchain.
+        os: [macos-15, macos-26]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
       - name: Show toolchain

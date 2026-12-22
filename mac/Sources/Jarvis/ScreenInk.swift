@@ -153,9 +153,11 @@ private struct InkShape: Shape {
             let center = CGPoint(x: box.midX, y: box.midY)
             let steps = 64
             for i in 0...steps {
-                let t = -Double.pi / 2 + Double(i) / Double(steps) * 2.12 * .pi
-                let wobble = 1 + 0.03 * sin(Double(i) / 5)
-                let point = CGPoint(x: center.x + box.width / 2 * wobble * cos(t), y: center.y + box.height / 2 * wobble * sin(t))
+                let t: Double = -Double.pi / 2 + Double(i) / Double(steps) * 2.12 * Double.pi
+                let wobble: Double = 1 + 0.03 * sin(Double(i) / 5)
+                let x: CGFloat = center.x + box.width / 2 * CGFloat(wobble * cos(t))
+                let y: CGFloat = center.y + box.height / 2 * CGFloat(wobble * sin(t))
+                let point = CGPoint(x: x, y: y)
                 i == 0 ? path.move(to: point) : path.addLine(to: point)
             }
         case .box:
