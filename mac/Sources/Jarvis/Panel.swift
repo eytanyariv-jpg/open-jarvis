@@ -140,142 +140,38 @@ struct PanelView: View {
     private let hasKey = Settings.apiKey != nil
 
     var body: some View {
+        layout
+            .onChange(of: speaks) { Settings.voiceOutput = speaks; agent.voiceOutputChanged() }
+            .onChange(of: voice) { Settings.voice = voice; agent.voiceChanged() }
+            .onChange(of: volume) { Settings.voiceVolume = Float(volume) }
+            .onChange(of: sideBySide) { Settings.sideBySide = sideBySide }
+            .onChange(of: sounds) { Settings.sounds = sounds }
+            .onChange(of: toasts) { Settings.toasts = toasts }
+            .onChange(of: whisper) { Settings.whisperAtNight = whisper }
+            .onChange(of: personality) { Settings.personality = personality }
+            .onReceive(NotificationCenter.default.publisher(for: Pause.changed)) { _ in paused = Pause.isOn }
+            .onChange(of: screenGlow) {
+                Settings.screenGlow = screenGlow
+                if !screenGlow { ScreenFX.shared.aura(nil, working: false); ScreenFX.shared.clearIdeas() }
+            }
+            .onChange(of: openAtLogin) {
+                // Flipping back below lands here again, and must not undo what was just asked for.
+                guard openAtLogin != LoginItem.isOn else { return }
+                LoginItem.set(openAtLogin)
+                openAtLogin = LoginItem.isOn
+            }
+            .onChange(of: wakeWord) {
+                Settings.wakeWord = wakeWord
+                if wakeWord, wakeDenied { Permissions.openSettings("Privacy_SpeechRecognition") }
+                agent.wakeWordChanged()
+            }
+    }
+
+    private var layout: some View {
         VStack(spacing: 10) {
             header
             tabBar
-            if tab == .home {
-                if paused { pausedBanner }
-                modePicker
-                HStack(spacing: 6) {
-                    let dictating = agent.isTranscribing && !agent.inMeeting
-                    quickButton(dictating ? "Stop" : "Transcribe", dictating ? "stop.circle.fill" : "waveform.badge.mic",
-                                hint: "⌥⇧D", active: dictating) { agent.toggleTranscribing() }
-                    quickButton(agent.inMeeting ? "End" : "Meeting", agent.inMeeting ? "stop.circle.fill" : "person.2.wave.2",
-                                hint: "⌥⇧M", active: agent.inMeeting) { agent.toggleMeeting() }
-                    quickButton("Tasks", "checklist", hint: "⌥⇧T", active: false, action: openTasks)
-                    quickButton("Board", "rectangle.3.group", hint: "⌥⇧B", active: false, action: openBoard)
-                }
-                card {
-                    link("flame.fill", "Back office", backOffice.value, tint: Brand.flame, warn: backOffice.warn, action: setHomeThread)
-                    if let reply = agent.lastJarvisReply {
-                        divider
-                        Text(reply.text)
-                            .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(4)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 11)
-                            .padding(.vertical, 8)
-                            .textSelection(.enabled)
-                    }
-                }
-                card { toolsCard }
-                if !Daily.shared.favorites.isEmpty || !recent.isEmpty {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
-                            ForEach(Daily.shared.favorites.map { ($0, true) } + recent.map { ($0, false) }, id: \.0) { title, pinned in
-                                Button { agent.ask(title) } label: {
-                                    Label(title, systemImage: pinned ? "pin.fill" : "arrow.clockwise")
-                                        .font(.system(size: 11))
-                                        .lineLimit(1)
-                                        .padding(.horizontal, 9)
-                                        .padding(.vertical, 5)
-                                        .background(Capsule().fill(.primary.opacity(0.08)))
-                                }
-                                .buttonStyle(.plain)
-                                .help("Do it again")
-                            }
-                        }
-                    }
-                }
-                if savings.week() >= 60 {
-                    HStack(spacing: 6) {
-                        Image(systemName: "hourglass").foregroundStyle(Brand.flame)
-                        Text("Saved you about \(Savings.format(savings.week())) this week")
-                        Spacer(minLength: 0)
-                        if rhythm.streak() > 0 {
-                            Label("\(rhythm.streak())-day focus streak", systemImage: "flame.fill").foregroundStyle(Brand.flame)
-                        }
-                    }
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 6)
-                }
-            } else {
-                card {
-                    row("bubble.left.fill", "Replies", nil, tint: Brand.flame, on: true) { replyPicker }
-                    if speaks {
-                        volumeRow
-                        if Settings.engine == .gemini { voiceDrawer }
-                    }
-                    divider
-                    row("waveform", "“Hey \(WakeListener.name)”", wakeDetail, tint: .green, on: wakeWord && !wakeDenied) {
-                        Toggle("Wake word", isOn: $wakeWord)
-                    }
-                    .geometryGroup() // moves as one piece while the drawer opens
-                }
-                card {
-                    row("speaker.wave.2.fill", "Sounds", "Chimes for wake, done, failed and each click", tint: .pink, on: sounds) {
-                        Toggle("Sounds", isOn: $sounds)
-                    }
-                    divider
-                    row("moon.fill", "Whisper at night", "Softer and shorter from 10 PM to 7 AM", tint: .indigo, on: whisper) {
-                        Toggle("Whisper at night", isOn: $whisper)
-                    }
-                    divider
-                    row("rectangle.stack.fill", "Edge cards", "A small card when a background job finishes", tint: .blue, on: toasts) {
-                        Toggle("Edge cards", isOn: $toasts)
-                    }
-                    divider
-                    row("gauge.with.dots.needle.33percent", "HUD", "Time, timers, streak and to-dos at the top left", tint: .mint, on: rhythm.hud) {
-                        Toggle("HUD", isOn: $rhythm.hud)
-                    }
-                    divider
-                    row("person.wave.2.fill", "Personality", "How much Jarvis says", tint: Brand.gold, on: true) {
-                        Picker("Personality", selection: $personality) {
-                            ForEach(Personality.allCases, id: \.self) { Text($0.title).tag($0) }
-                        }
-                        .pickerStyle(.segmented)
-                        .frame(width: 150)
-                    }
-                }
-                card {
-                    row("rectangle.split.2x1.fill", "Side by side", "Works in the background, leaves you the mouse", tint: .teal, on: sideBySide) {
-                        Toggle("Side by side", isOn: $sideBySide)
-                    }
-                    divider
-                    row("sparkles.rectangle.stack.fill", "Screen glow", "Edges glow in the mode's color; ideas fly onto the screen", tint: .orange, on: screenGlow) {
-                        Toggle("Screen glow", isOn: $screenGlow)
-                    }
-                    divider
-                    row("brain.fill", "Remember my day", "App and window titles. Stored on this Mac; recent ones go with your requests", tint: .purple, on: memory.enabled) {
-                        Toggle("Remember my day", isOn: $memory.enabled)
-                    }
-                    if let warning = memory.warning {
-                        Label(warning, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.orange)
-                    }
-                    Button("Erase what Jarvis remembered") { memory.forget() }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.red.opacity(0.85))
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .padding(.horizontal, 11)
-                        .padding(.bottom, 8)
-                }
-                card {
-                    link("brain.head.profile", "Brain", Settings.engine.name, tint: Brand.gold, warn: false, action: switchEngine)
-                    divider
-                    link("key.fill", "\(Settings.engine.name) API key", hasKey ? "Change" : "Add", tint: Brand.ember, warn: !hasKey, action: changeKey)
-                    divider
-                    row("power", "Open at login", "Start Jarvis when you sign in", tint: .green, on: openAtLogin) {
-                        Toggle("Open at login", isOn: $openAtLogin)
-                    }
-                    if missingPermissions > 0 {
-                        divider
-                        link("lock.shield.fill", "Permissions", "\(missingPermissions) missing", tint: .red, warn: true, action: fixPermissions)
-                    }
-                }
-            }
+            if tab == .home { homeTab } else { settingsTab }
             footer
         }
         .toggleStyle(PanelSwitch())
@@ -290,29 +186,175 @@ struct PanelView: View {
                 .shadow(color: .black.opacity(0.28), radius: 11, y: 5)
                 .mask(Rectangle().padding(-40).overlay(Self.shape.blendMode(.destinationOut)).compositingGroup())
         }
-        .onChange(of: speaks) { Settings.voiceOutput = speaks; agent.voiceOutputChanged() }
-        .onChange(of: voice) { Settings.voice = voice; agent.voiceChanged() }
-        .onChange(of: volume) { Settings.voiceVolume = Float(volume) }
-        .onChange(of: sideBySide) { Settings.sideBySide = sideBySide }
-        .onChange(of: sounds) { Settings.sounds = sounds }
-        .onChange(of: toasts) { Settings.toasts = toasts }
-        .onChange(of: whisper) { Settings.whisperAtNight = whisper }
-        .onChange(of: personality) { Settings.personality = personality }
-        .onReceive(NotificationCenter.default.publisher(for: Pause.changed)) { _ in paused = Pause.isOn }
-        .onChange(of: screenGlow) {
-            Settings.screenGlow = screenGlow
-            if !screenGlow { ScreenFX.shared.aura(nil, working: false); ScreenFX.shared.clearIdeas() }
+    }
+
+    // One property per card: some Swift 6 compilers give up on type-checking one long body.
+
+    @ViewBuilder private var homeTab: some View {
+        if paused { pausedBanner }
+        modePicker
+        quickButtons
+        backOfficeCard
+        card { toolsCard }
+        repeatRow
+        savedRow
+    }
+
+    private var quickButtons: some View {
+        HStack(spacing: 6) {
+            let dictating = agent.isTranscribing && !agent.inMeeting
+            quickButton(dictating ? "Stop" : "Transcribe", dictating ? "stop.circle.fill" : "waveform.badge.mic",
+                        hint: "⌥⇧D", active: dictating) { agent.toggleTranscribing() }
+            quickButton(agent.inMeeting ? "End" : "Meeting", agent.inMeeting ? "stop.circle.fill" : "person.2.wave.2",
+                        hint: "⌥⇧M", active: agent.inMeeting) { agent.toggleMeeting() }
+            quickButton("Tasks", "checklist", hint: "⌥⇧T", active: false, action: openTasks)
+            quickButton("Board", "rectangle.3.group", hint: "⌥⇧B", active: false, action: openBoard)
         }
-        .onChange(of: openAtLogin) {
-            // Flipping back below lands here again, and must not undo what was just asked for.
-            guard openAtLogin != LoginItem.isOn else { return }
-            LoginItem.set(openAtLogin)
-            openAtLogin = LoginItem.isOn
+    }
+
+    private var backOfficeCard: some View {
+        card {
+            link("flame.fill", "Back office", backOffice.value, tint: Brand.flame, warn: backOffice.warn, action: setHomeThread)
+            if let reply = agent.lastJarvisReply {
+                divider
+                Text(reply.text)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 8)
+                    .textSelection(.enabled)
+            }
         }
-        .onChange(of: wakeWord) {
-            Settings.wakeWord = wakeWord
-            if wakeWord, wakeDenied { Permissions.openSettings("Privacy_SpeechRecognition") }
-            agent.wakeWordChanged()
+    }
+
+    @ViewBuilder private var repeatRow: some View {
+        if !Daily.shared.favorites.isEmpty || !recent.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(Daily.shared.favorites.map { ($0, true) } + recent.map { ($0, false) }, id: \.0) { title, pinned in
+                        Button { agent.ask(title) } label: {
+                            Label(title, systemImage: pinned ? "pin.fill" : "arrow.clockwise")
+                                .font(.system(size: 11))
+                                .lineLimit(1)
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 5)
+                                .background(Capsule().fill(.primary.opacity(0.08)))
+                        }
+                        .buttonStyle(.plain)
+                        .help("Do it again")
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var savedRow: some View {
+        if savings.week() >= 60 {
+            HStack(spacing: 6) {
+                Image(systemName: "hourglass").foregroundStyle(Brand.flame)
+                Text("Saved you about \(Savings.format(savings.week())) this week")
+                Spacer(minLength: 0)
+                if rhythm.streak() > 0 {
+                    Label("\(rhythm.streak())-day focus streak", systemImage: "flame.fill").foregroundStyle(Brand.flame)
+                }
+            }
+            .font(.system(size: 11))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 6)
+        }
+    }
+
+    @ViewBuilder private var settingsTab: some View {
+        voiceSettings
+        feedbackSettings
+        workSettings
+        accountSettings
+    }
+
+    private var voiceSettings: some View {
+        card {
+            row("bubble.left.fill", "Replies", nil, tint: Brand.flame, on: true) { replyPicker }
+            if speaks {
+                volumeRow
+                if Settings.engine == .gemini { voiceDrawer }
+            }
+            divider
+            row("waveform", "“Hey \(WakeListener.name)”", wakeDetail, tint: .green, on: wakeWord && !wakeDenied) {
+                Toggle("Wake word", isOn: $wakeWord)
+            }
+            .geometryGroup() // moves as one piece while the drawer opens
+        }
+    }
+
+    private var feedbackSettings: some View {
+        card {
+            row("speaker.wave.2.fill", "Sounds", "Chimes for wake, done, failed and each click", tint: .pink, on: sounds) {
+                Toggle("Sounds", isOn: $sounds)
+            }
+            divider
+            row("moon.fill", "Whisper at night", "Softer and shorter from 10 PM to 7 AM", tint: .indigo, on: whisper) {
+                Toggle("Whisper at night", isOn: $whisper)
+            }
+            divider
+            row("rectangle.stack.fill", "Edge cards", "A small card when a background job finishes", tint: .blue, on: toasts) {
+                Toggle("Edge cards", isOn: $toasts)
+            }
+            divider
+            row("gauge.with.dots.needle.33percent", "HUD", "Time, timers, streak and to-dos at the top left", tint: .mint, on: rhythm.hud) {
+                Toggle("HUD", isOn: $rhythm.hud)
+            }
+            divider
+            row("person.wave.2.fill", "Personality", "How much Jarvis says", tint: Brand.gold, on: true) {
+                Picker("Personality", selection: $personality) {
+                    ForEach(Personality.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .frame(width: 150)
+            }
+        }
+    }
+
+    private var workSettings: some View {
+        card {
+            row("rectangle.split.2x1.fill", "Side by side", "Works in the background, leaves you the mouse", tint: .teal, on: sideBySide) {
+                Toggle("Side by side", isOn: $sideBySide)
+            }
+            divider
+            row("sparkles.rectangle.stack.fill", "Screen glow", "Edges glow in the mode's color; ideas fly onto the screen", tint: .orange, on: screenGlow) {
+                Toggle("Screen glow", isOn: $screenGlow)
+            }
+            divider
+            row("brain.fill", "Remember my day", "App and window titles. Stored on this Mac; recent ones go with your requests", tint: .purple, on: memory.enabled) {
+                Toggle("Remember my day", isOn: $memory.enabled)
+            }
+            if let warning = memory.warning {
+                Label(warning, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.orange)
+            }
+            Button("Erase what Jarvis remembered") { memory.forget() }
+                .buttonStyle(.plain)
+                .font(.system(size: 11))
+                .foregroundStyle(.red.opacity(0.85))
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.horizontal, 11)
+                .padding(.bottom, 8)
+        }
+    }
+
+    private var accountSettings: some View {
+        card {
+            link("brain.head.profile", "Brain", Settings.engine.name, tint: Brand.gold, warn: false, action: switchEngine)
+            divider
+            link("key.fill", "\(Settings.engine.name) API key", hasKey ? "Change" : "Add", tint: Brand.ember, warn: !hasKey, action: changeKey)
+            divider
+            row("power", "Open at login", "Start Jarvis when you sign in", tint: .green, on: openAtLogin) {
+                Toggle("Open at login", isOn: $openAtLogin)
+            }
+            if missingPermissions > 0 {
+                divider
+                link("lock.shield.fill", "Permissions", "\(missingPermissions) missing", tint: .red, warn: true, action: fixPermissions)
+            }
         }
     }
 

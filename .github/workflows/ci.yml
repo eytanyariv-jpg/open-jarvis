@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Xcode 16 without the macOS 26 SDK, and the current toolchain.
+        os: [macos-15, macos-26]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: sw_vers && swift --version
+      - name: Setup questionnaire
+        run: ./scripts/test-setup.sh
+      - name: Routines
+        run: ./scripts/test-routines.sh
+      - name: Swift tests
+        working-directory: mac
+        run: ./scripts/test.sh
+
+  package:
+    name: Package (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Installer
+        working-directory: mac
+        run: ./scripts/test-install.sh
+      - name: Packaging
+        working-directory: mac
+        run: ./scripts/test-bundle.sh
+      - name: Universal release build
+        working-directory: mac
+        run: ./scripts/bundle.sh --universal

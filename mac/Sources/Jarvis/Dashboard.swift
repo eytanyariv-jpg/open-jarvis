@@ -390,11 +390,15 @@ private struct DashBackground: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
         ZStack {
+            #if compiler(>=6.2)
             if #available(macOS 26.0, *) {
                 Color.clear.glassEffect(.regular, in: shape)
             } else {
                 shape.fill(.ultraThinMaterial)
             }
+            #else
+            shape.fill(.ultraThinMaterial)
+            #endif
             // Light: warm paper, nearly solid, or a dark desktop behind it turns it grey. Dark: deepen the glass.
             shape.fill(scheme == .light
                 ? LinearGradient(colors: [Color(red: 1, green: 0.995, blue: 0.985).opacity(0.97), Color(red: 0.985, green: 0.965, blue: 0.945).opacity(0.95)], startPoint: .top, endPoint: .bottom)

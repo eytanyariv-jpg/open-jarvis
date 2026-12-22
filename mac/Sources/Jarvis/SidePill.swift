@@ -211,12 +211,21 @@ private enum PillInk {
 extension View {
     /// Liquid Glass on macOS 26 and later, frosted material before it.
     @ViewBuilder func pillGlass<S: Shape>(_ shape: S) -> some View {
+        // The macOS 26 SDK ships with Swift 6.2. Older toolchains build the frosted version only.
+        #if compiler(>=6.2)
         if #available(macOS 26.0, *) {
             self.glassEffect(.regular, in: shape)
         } else {
-            self.background(.ultraThinMaterial, in: shape)
-                .overlay(shape.stroke(PillInk.hairline, lineWidth: 0.5))
+            pillFrost(shape)
         }
+        #else
+        pillFrost(shape)
+        #endif
+    }
+
+    private func pillFrost<S: Shape>(_ shape: S) -> some View {
+        background(.ultraThinMaterial, in: shape)
+            .overlay(shape.stroke(PillInk.hairline, lineWidth: 0.5))
     }
 }
 

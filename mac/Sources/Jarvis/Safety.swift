@@ -25,28 +25,41 @@ enum SelfCheck {
         let name: String
         let ok: Bool
         let fix: String?
+        /// Jarvis works without it, so missing isn't a fault.
+        var optional = false
     }
 
     @MainActor static func run() -> [Item] {
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        let t3 = ["/.local/bin/t3", "/.npm-global/bin/t3"].map { home.path + $0 } + ["/opt/homebrew/bin/t3", "/usr/local/bin/t3"]
         return [
             Item(name: "\(Settings.engine.name) key", ok: Settings.apiKey != nil, fix: "Add it in the panel under Settings"),
             Item(name: "Microphone", ok: Permissions.microphone, fix: "System Settings > Privacy & Security > Microphone"),
             Item(name: "Accessibility", ok: Permissions.accessibility, fix: "System Settings > Privacy & Security > Accessibility"),
             Item(name: "Screen Recording", ok: Permissions.screen, fix: "System Settings > Privacy & Security > Screen Recording"),
-            Item(name: "Jarvis voice (ElevenLabs)", ok: Settings.elevenLabsKey != nil, fix: "Put ELEVENLABS_API_KEY in ~/.config/open-jarvis/jarvis.env"),
+            Item(name: "Jarvis voice (ElevenLabs)", ok: Settings.elevenLabsKey != nil, fix: "Put ELEVENLABS_API_KEY in ~/.config/open-jarvis/jarvis.env", optional: true),
             Item(name: "Back office", ok: JarvisLink.isConnected, fix: "Set JARVIS_BACKOFFICE=claude in jarvis.env, or Panel > Back office > Connect a T3 thread"),
-            Item(name: "t3 command", ok: t3.contains { FileManager.default.isExecutableFile(atPath: $0) }, fix: "Install the Jarvis server's t3 command"),
-            Item(name: "Profile", ok: Settings.profile != nil, fix: "Write ~/.config/open-jarvis/profile.md"),
+            command(usesClaudeCode: JarvisLink.usesClaudeCode),
+            Item(name: "Profile", ok: Settings.profile != nil, fix: "Write ~/.config/open-jarvis/profile.md", optional: true),
             Item(name: "Not paused", ok: !Pause.isOn, fix: "Say \"resume everything\""),
         ]
     }
 
+    /// The one command line tool the chosen back office needs.
+    static func command(usesClaudeCode: Bool, home: String = FileManager.default.homeDirectoryForCurrentUser.path,
+                        isInstalled: (String) -> Bool = FileManager.default.isExecutableFile(atPath:)) -> Item {
+        let name = usesClaudeCode ? "claude" : "t3"
+        var folders = [home + "/.local/bin", home + "/.npm-global/bin", "/opt/homebrew/bin", "/usr/local/bin"]
+        if usesClaudeCode { folders.append(home + "/.claude/local") }
+        return Item(name: "\(name) command", ok: folders.contains { isInstalled($0 + "/" + name) },
+                    fix: usesClaudeCode ? "Install Claude Code, then run claude once to sign in" : "Install the T3 Code server's t3 command")
+    }
+
     static func summary(_ items: [Item]) -> String {
-        let bad = items.filter { !$0.ok }
-        if bad.isEmpty { return "All \(items.count) checks passed." }
-        return "\(items.count - bad.count) of \(items.count) checks passed. Needs fixing: " + bad.map { "\($0.name) (\($0.fix ?? "check it"))" }.joined(separator: "; ") + "."
+        let extras = items.filter { !$0.ok && $0.optional }
+        let needed = items.filter { $0.ok || !$0.optional }
+        let bad = needed.filter { !$0.ok }
+        let note = extras.isEmpty ? "" : " Optional, not set up: " + extras.map(\.name).joined(separator: ", ") + "."
+        if bad.isEmpty { return "All \(needed.count) checks passed." + note }
+        return "\(needed.count - bad.count) of \(needed.count) checks passed. Needs fixing: " + bad.map { "\($0.name) (\($0.fix ?? "check it"))" }.joined(separator: "; ") + "." + note
     }
 }
 
