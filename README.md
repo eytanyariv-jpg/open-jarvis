@@ -1,5 +1,7 @@
 # Open Jarvis
 
+[![CI](https://github.com/eytanyariv-jpg/open-jarvis/actions/workflows/ci.yml/badge.svg)](https://github.com/eytanyariv-jpg/open-jarvis/actions/workflows/ci.yml)
+
 A Mac menu bar assistant for meetings, notes and work across apps. Bring up a board with **Option + Shift + B**. When you want help with something on screen, press **Option + Shift + J** to set up voice.
 
 Jarvis can use your keyboard and pointer. Stay at the Mac while it works. Voice and screen tasks can send content to a model provider. [See what leaves the Mac](docs/privacy.md) before connecting an account.
