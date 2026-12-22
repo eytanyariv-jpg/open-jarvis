@@ -4,6 +4,10 @@
 
 A Mac menu bar assistant for meetings, notes and work across apps. Bring up a board with **Option + Shift + B**. When you want help with something on screen, press **Option + Shift + J** to set up voice.
 
+| Ask for a mind map | Plan a week and study |
+| --- | --- |
+| ![The board with a mind map of photosynthesis, one branch highlighted](docs/images/board-map.png) | ![The board with a five step launch timeline above a flashcard](docs/images/board-study.png) |
+
 Jarvis can use your keyboard and pointer. Stay at the Mac while it works. Voice and screen tasks can send content to a model provider. [See what leaves the Mac](docs/privacy.md) before connecting an account.
 
 ## Try it on your Mac

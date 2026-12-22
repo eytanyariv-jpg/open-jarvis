@@ -56,3 +56,17 @@ jobs:
       - name: Universal release build
         working-directory: mac
         run: ./scripts/bundle.sh --universal
+      # Sample content only. Look at these when a change touches the board.
+      - name: Render the board
+        working-directory: mac
+        run: |
+          mkdir -p "$RUNNER_TEMP/board"
+          for scene in flow map steps timeline branch calculator; do
+            .build/Jarvis.app/Contents/MacOS/Jarvis --board-preview "$RUNNER_TEMP/board/$scene.png" "$scene"
+            test -s "$RUNNER_TEMP/board/$scene.png"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: board-${{ matrix.os }}
+          path: ${{ runner.temp }}/board
+          retention-days: 14

@@ -1129,17 +1129,17 @@ extension BoardWindow {
 
     private static let previewScenes: [String: [(String, [String: Any])]] = [
         "flow": [
-            ("show_card", ["title": "Where the money is", "stat": "$18.4K MRR", "kind": "stat",
-                           "body": "Up from $12.1K in October. Five paying accounts, two on annual plans."]),
-            ("show_diagram", ["title": "Ad funnel", "kind": "flow", "focus": "text",
+            ("show_card", ["title": "Bake sale so far", "stat": "$640", "kind": "stat",
+                           "body": "Up from $410 last spring. Lemon bars sold out first both days."]),
+            ("show_diagram", ["title": "Next bake sale", "kind": "flow", "focus": "bake",
                 "nodes": [
-                    ["id": "ad", "label": "Meta ad", "detail": "$15 a day", "icon": "megaphone"],
-                    ["id": "form", "label": "Instant form", "icon": "list.bullet.rectangle"],
-                    ["id": "text", "label": "Puff texts back", "detail": "Within a minute", "icon": "message"],
-                    ["id": "call", "label": "Audit call", "icon": "phone"],
-                    ["id": "won", "label": "Workspace sold", "icon": "checkmark.seal"],
+                    ["id": "poll", "label": "Ask around", "detail": "Monday", "icon": "list.bullet.rectangle"],
+                    ["id": "shop", "label": "Buy ingredients", "icon": "cart"],
+                    ["id": "bake", "label": "Bake in two teams", "detail": "Friday night", "icon": "flame"],
+                    ["id": "sell", "label": "Sell at the game", "icon": "sportscourt"],
+                    ["id": "count", "label": "Count and thank", "icon": "checkmark.seal"],
                 ],
-                "edges": [["from": "ad", "to": "form"], ["from": "form", "to": "text"], ["from": "text", "to": "call", "label": "books"], ["from": "call", "to": "won"]]]),
+                "edges": [["from": "poll", "to": "shop"], ["from": "shop", "to": "bake"], ["from": "bake", "to": "sell"], ["from": "sell", "to": "count"]]]),
         ],
         "map": [
             ("show_diagram", ["title": "Photosynthesis", "kind": "mindmap", "focus": "light",
