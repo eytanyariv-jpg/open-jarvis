@@ -14,7 +14,7 @@ enum DictationFormat {
     - Remove fillers (um, uh, you know, like as filler), stutters and repeated words.
     - Apply self-corrections: "at 3, no wait, 4" becomes "at 4"; "scratch that" drops what came before it.
     - Spoken formatting: "new line", "new paragraph", "bullet", "comma", "period", "question mark" become the formatting, not words.
-    - When he lists three or more items, use a short list with "- " bullets; otherwise plain sentences. Split long text into paragraphs.
+    - When they list three or more items, use a short list with "- " bullets; otherwise plain sentences. Split long text into paragraphs.
     - Match the app: chat apps (Messages, Slack, WhatsApp, Discord) get casual text with no sign-off and no trailing period on a single short line; email gets normal paragraphs; code editors and terminals get plain text without extra formatting.
     """
 

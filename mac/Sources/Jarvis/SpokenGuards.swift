@@ -91,7 +91,7 @@ enum Overheard {
     private static let orders: Set<String> = ["send", "text", "email", "call", "message", "tell", "ask", "check", "write", "draft", "type", "add", "make", "create", "set", "cancel", "delete", "put", "take", "click", "press", "select", "copy", "paste", "save", "book", "schedule", "move", "fix", "update", "look", "give", "explain", "calculate", "translate", "summarize", "log", "note", "clear", "scratch", "undo", "reply", "good", "goodnight", "hello", "hi", "prompt", "have", "get", "run", "wake", "cut", "try"]
 
     static func note(minutes: Int, working: Bool) -> String {
-        "He last spoke with you \(minutes) minute\(minutes == 1 ? "" : "s") ago, and the microphone hears the whole room. Unless this is clearly a request or a question for you\(working ? ", or words to write into the field he is in" : ""), it's talk with someone else: reply with an empty message."
+        "They last spoke with you \(minutes) minute\(minutes == 1 ? "" : "s") ago, and the microphone hears the whole room. Unless this is clearly a request or a question for you\(working ? ", or words to write into the field they are in" : ""), it's talk with someone else: reply with an empty message."
     }
 
     /// "I prove it" right after "nothing goes out until you approve PR 44" is most likely "I approve

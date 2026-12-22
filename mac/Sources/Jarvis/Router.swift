@@ -20,13 +20,13 @@ enum Router {
     nonisolated static let prompt = """
     You route a voice assistant's requests. Reply with JSON only: {"mode": "...", "filler": "...", "screen": true, "study": false}.
     mode:
-    - "work": he wants something done on his Mac or written: open, send, draft, reply, type, search, fill, click, dictation, quick commands.
-    - "plan": he is thinking, planning, brainstorming or asking for advice or ideas: "what if", "how should I", "let's think", "help me plan".
-    - "study": he is learning, revising, doing homework or math, or wants something explained or to be quizzed: "explain", "teach me", "quiz me", "solve", "what's the derivative", "help me study".
+    - "work": they want something done on their Mac or written: open, send, draft, reply, type, search, fill, click, dictation, quick commands.
+    - "plan": they are thinking, planning, brainstorming or asking for advice or ideas: "what if", "how should I", "let's think", "help me plan".
+    - "study": they are learning, revising, doing homework or math, or want something explained or to be quizzed: "explain", "teach me", "quiz me", "solve", "what's the derivative", "help me study".
     - "assist": anything else: questions, small talk, status checks.
     - "same": unclear, keep the current mode.
-    screen: false only when the request clearly needs nothing on his screen (an idea, a question about the business, a plan, a quiz); true when unsure.
-    study: true when he is studying, learning, revising or wants something explained or quizzed.
+    screen: false only when the request clearly needs nothing on their screen (an idea, a question about the business, a plan, a quiz); true when unsure.
+    study: true when they are studying, learning, revising or want something explained or quizzed.
     filler: 2 to 6 spoken words that show you got it, specific to the request, with dry British understatement, like "Right, Slack." or "Ooh, let's map it out." Never promise a result, no question, no emoji.
     """
 

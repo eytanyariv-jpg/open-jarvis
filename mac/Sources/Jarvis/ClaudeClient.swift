@@ -464,7 +464,7 @@ final class ClaudeClient: NSObject, VoiceBackend {
         if heard.filler, !heard.missed { onEvent?(.inputText(heard.part + " ")) }
         var content: [[String: Any]] = [["type": "text", "text": "Now: \(Self.clock.string(from: Date()))"]]
         if heard.first, let recent = recentActivity() {
-            content.append(["type": "text", "text": "What he's been doing on this Mac lately (app | window, from activity memory):\n\(recent)"])
+            content.append(["type": "text", "text": "What they've been doing on this Mac lately (app | window, from activity memory):\n\(recent)"])
         }
         if !exchanges.isEmpty {
             let earlier = exchanges.map { "User: \($0.heard)\nYou: \($0.said.isEmpty ? "(silent)" : $0.said)" + ($0.did.isEmpty ? "" : "\nYour actions: \($0.did)") }.joined(separator: "\n")
@@ -480,10 +480,10 @@ final class ClaudeClient: NSObject, VoiceBackend {
         if cold { content.append(["type": "text", "text": Overheard.note(minutes: max(1, Int(gap / 60)), working: Settings.mode == .work)]) }
         if stoppedByName {
             stoppedByName = false
-            content.append(["type": "text", "text": "He just stopped you by saying your name. Drop what you were saying or doing; respond only to what he says now."])
+            content.append(["type": "text", "text": "They just stopped you by saying your name. Drop what you were saying or doing; respond only to what they say now."])
         }
         if !before.isEmpty {
-            content.append(["type": "text", "text": "Moments ago he said this, and nothing has been done about it: \"\(before)\". If it is the start of what he says now, take them as one request. Both may also be talk that wasn't meant for you: then reply with an empty message, don't ask."])
+            content.append(["type": "text", "text": "Moments ago they said this, and nothing has been done about it: \"\(before)\". If it is the start of what they say now, take them as one request. Both may also be talk that wasn't meant for you: then reply with an empty message, don't ask."])
         }
         content.append(["type": "text", "text": heard.message])
         messages = [["role": "user", "content": content]]
@@ -1103,7 +1103,7 @@ final class ClaudeClient: NSObject, VoiceBackend {
     static func system(for mode: Mode) -> [[String: Any]] {
         var blocks: [[String: Any]] = [["type": "text", "text": Prompt.instruction + "\n\n" + Prompt.claudeAddendum]]
         if let brain = Knowledge.brain {
-            blocks.append(["type": "text", "text": "HIS LIFE AND BUSINESS IN SHORT (shared brain; use the lookup tool for detail)\n" + brain])
+            blocks.append(["type": "text", "text": "THEIR LIFE AND BUSINESS IN SHORT (shared brain; use the lookup tool for detail)\n" + brain])
         }
         if let profile = Settings.profile {
             blocks.append(["type": "text", "text": "WHAT YOU KNOW ABOUT \(Settings.userName.uppercased()) (from profile.md; trust what's on screen over it)\n" + profile])
@@ -1326,7 +1326,7 @@ struct Heard {
 
     /// For a task that is already running.
     var whileWorking: String {
-        "While you were working he said: \"\(part)\".\(final ? "" : " He is still talking.") If it corrects or adds to this task, adjust now. If it is something else, finish this and then do that too, before you end your turn. Drop neither. If he stopped you, do only what he says now."
+        "While you were working they said: \"\(part)\".\(final ? "" : " They are still talking.") If it corrects or adds to this task, adjust now. If it is something else, finish this and then do that too, before you end your turn. Drop neither. If they stopped you, do only what they say now."
     }
 
     var message: String {

@@ -92,7 +92,7 @@ final class Toolbox {
         return isChat(app: app.bundleIdentifier, page: page, window: focus.window, field: focus.field)
     }
 
-    static let notSent = "Not sent: he was dictating and didn't say to send it. Leave the text where it is and say nothing."
+    static let notSent = "Not sent: they were dictating and didn't say to send it. Leave the text where it is and say nothing."
 
     /// About one time in ten, words he dictated into Slack were also sent, without him asking. When
     /// what was typed is nearly all he said, and the rest of it isn't "send", Return doesn't go through.
@@ -170,7 +170,7 @@ final class Toolbox {
         ]),
         tool("open_app", "Open a Mac app or bring it to the front.", ["name": string("App name")], required: ["name"]),
         tool("show_desktop", "Go to the Mac's desktop, from full screen apps too. Use when the user wants to go back to the desktop. Closes nothing."),
-        tool("navigate", "Open a web address, in the browser he names or else the default one.", ["url": string("http or https address"), "browser": string("Only when he names one, like Safari or Chrome")], required: ["url"]),
+        tool("navigate", "Open a web address, in the browser they name or else the default one.", ["url": string("http or https address"), "browser": string("Only when they name one, like Safari or Chrome")], required: ["url"]),
         tool("go_back", "Back, in a browser or Finder."),
         tool("go_forward", "Forward, in a browser or Finder."),
         tool("highlight", "Draw a box on screen without clicking. Use when the user asks where something is or how to do it themselves.", [
@@ -180,7 +180,7 @@ final class Toolbox {
             "task": string("The job in the user's words, with every detail they gave"),
         ], required: ["task"]),
         tool("jarvis_status", "Check on the job the back office is working on, or read its latest answer again."),
-        tool("start_claude", "CODE: start a new coding agent (Claude Code, or Codex) in a T3 project and give it the job: build, fix, research, write. You write the prompt for him: clear goal, context he gave, what done looks like. Returns the thread id at once; the agent works on its own. Use instead of ask_jarvis when he wants Claude to do something in a specific repo or folder.", [
+        tool("start_claude", "CODE: start a new coding agent (Claude Code, or Codex) in a T3 project and give it the job: build, fix, research, write. You write the prompt for them: clear goal, context they gave, what done looks like. Returns the thread id at once; the agent works on its own. Use instead of ask_jarvis when they want Claude to do something in a specific repo or folder.", [
             "project": string("Project folder on the Mac, like ~/code/my-app or ~/jarvis-home, or a T3 project id"),
             "prompt": string("The full prompt for the agent"),
             "title": string("Optional short thread title"),
@@ -194,7 +194,7 @@ final class Toolbox {
         tool("message_thread", "CODE: send a follow-up to an agent thread, or answer the question it asked. Returns at once; the reply arrives later.", [
             "thread": string("Thread id"), "message": string("The message"),
         ], required: ["thread", "message"]),
-        tool("t3_tool", "T3: call any of the T3 Code server's tools directly: t3_project_create {title, workspaceRoot}, t3_project_list {}, t3_thread_search {query}, schedule_task {projectId, prompt, schedule, enabled} (routines; create with enabled:false unless he says turn it on), list_scheduled_tasks {}, t3_workflow, t3_mcp_servers_read {}, t3_mcp_server_update (add a connector). Falls back to the back office if this Mac's t3 is too old.", [
+        tool("t3_tool", "T3: call any of the T3 Code server's tools directly: t3_project_create {title, workspaceRoot}, t3_project_list {}, t3_thread_search {query}, schedule_task {projectId, prompt, schedule, enabled} (routines; create with enabled:false unless they say turn it on), list_scheduled_tasks {}, t3_workflow, t3_mcp_servers_read {}, t3_mcp_server_update (add a connector). Falls back to the back office if this Mac's t3 is too old.", [
             "name": string("Tool name"),
             "args_json": string("Arguments as a JSON object"),
         ], required: ["name"]),
@@ -222,7 +222,7 @@ final class Toolbox {
             "query": string("Words to look for, like a person, project, site or file"),
             "days": ["type": "INTEGER", "description": "How many days back, 1 to 30"],
         ]),
-        tool("lookup", "Look up what you know about the user's life and business: people, clients, deals, projects, places, plans, preferences, decisions. Searches his shared brain, his memory notes, profile, meeting prep and transcripts, your notes and past calls, plus the company memory (Notion pipeline and investors, clients, email replies, goals, tasks), all at once in about a second. Use it before asking him anything about his own world, and before ask_jarvis for facts.", [
+        tool("lookup", "Look up what you know about the user's life and business: people, clients, deals, projects, places, plans, preferences, decisions. Searches their shared brain, their memory notes, profile, meeting prep and transcripts, your notes and past calls, plus any company memory that is connected, all at once in about a second. Use it before asking them anything about their own world, and before ask_jarvis for facts.", [
             "query": string("A few words, like a name, company, project or topic"),
         ], required: ["query"]),
         tool("find_login", "Find logins in the user's 1Password by name or site. Returns names only, never passwords.", [
@@ -232,7 +232,7 @@ final class Toolbox {
             "item": string("The login's name from find_login"),
             "field": string("username or password"),
         ], required: ["item", "field"]),
-        tool("show_card", "BOARD: pull up an info card on the board window next to his work. Use on your own whenever a key fact, number, idea, risk or summary is worth seeing, in brainstorms and study too.", [
+        tool("show_card", "BOARD: pull up an info card on the board window next to their work. Use on your own whenever a key fact, number, idea, risk or summary is worth seeing, in brainstorms and study too.", [
             "title": string("A few words"),
             "body": string("One to three short sentences"),
             "bullets": ["type": "ARRAY", "items": ["type": "STRING"], "description": "Up to 8 short points"] as [String: Any],
@@ -250,7 +250,7 @@ final class Toolbox {
                 "from": string("Node id"), "to": string("Node id"), "label": string("Optional word"),
             ] as [String: Any], "required": ["from", "to"]] as [String: Any]] as [String: Any],
         ], required: ["title", "nodes"]),
-        tool("show_flashcards", "BOARD: a deck of flip cards to study or quiz him. Use when he is learning something or asks to be quizzed.", [
+        tool("show_flashcards", "BOARD: a deck of flip cards to study or quiz them. Use when they are learning something or ask to be quizzed.", [
             "title": string("The topic"),
             "cards": ["type": "ARRAY", "description": "Up to 40", "items": ["type": "OBJECT", "properties": [
                 "front": string("Question or term"), "back": string("Answer, short"),
@@ -260,7 +260,7 @@ final class Toolbox {
             "expression": string("Like (3.5^2 + 4) / 2 or sin(30)"),
             "degrees": flag("Trig in degrees instead of radians"),
         ], required: ["expression"]),
-        tool("show_steps", "BOARD: a worked solution, one line of math per step with a short note. Starts with only step 1 showing so he can try the next one; reveal with focus_step.", [
+        tool("show_steps", "BOARD: a worked solution, one line of math per step with a short note. Starts with only step 1 showing so they can try the next one; reveal with focus_step.", [
             "title": string("The problem, short"),
             "steps": ["type": "ARRAY", "description": "Up to 30, in order", "items": ["type": "OBJECT", "properties": [
                 "math": string("One line, like 2x + 6 = 14  →  2x = 8"),
@@ -270,7 +270,7 @@ final class Toolbox {
         tool("focus_step", "BOARD: show the worked solution up to step n (1-based) and mark it. 0 shows all steps.", [
             "step": ["type": "INTEGER", "description": "Step number"],
         ], required: ["step"]),
-        tool("draw_on_screen", "SCREEN INK: draw on his real screen like a teacher at a whiteboard: write numbers and equations, circle or underline something, point with arrows. Click-through, he keeps working. Uses the same 0-999 coordinates as click; look at the screen first so marks land on empty space or on the thing you mean.", [
+        tool("draw_on_screen", "SCREEN INK: draw on their real screen like a teacher at a whiteboard: write numbers and equations, circle or underline something, point with arrows. Click-through, they keep working. Uses the same 0-999 coordinates as click; look at the screen first so marks land on empty space or on the thing you mean.", [
             "marks": ["type": "ARRAY", "description": "Drawn in order, one after another", "items": ["type": "OBJECT", "properties": [
                 "kind": string("text, arrow, line, circle, box or underline"),
                 "x": number("Text: center. Shapes: start or one corner"),
@@ -283,14 +283,14 @@ final class Toolbox {
             ] as [String: Any], "required": ["kind", "x", "y"]] as [String: Any]] as [String: Any],
             "clear_first": flag("Wipe earlier marks first"),
         ], required: ["marks"]),
-        tool("clear_screen_drawing", "SCREEN INK: wipe everything drawn on his screen."),
-        tool("brainstorm_ideas", "SCREEN: while brainstorming, make ideas burst out onto his screen around a glowing center topic (click-through, fades after two minutes). Use the moment you start generating ideas out loud, a few words per idea.", [
+        tool("clear_screen_drawing", "SCREEN INK: wipe everything drawn on their screen."),
+        tool("brainstorm_ideas", "SCREEN: while brainstorming, make ideas burst out onto their screen around a glowing center topic (click-through, fades after two minutes). Use the moment you start generating ideas out loud, a few words per idea.", [
             "center": string("The topic, two to four words"),
             "ideas": ["type": "ARRAY", "items": ["type": "STRING"] as [String: Any], "description": "3 to 8 ideas, two to six words each"] as [String: Any],
             "add": flag("Add to the ideas already up instead of starting over"),
         ], required: ["ideas"]),
-        tool("clear_ideas", "SCREEN: clear the brainstorm ideas off his screen."),
-        tool("focus_node", "BOARD: walk him through a diagram one step at a time: highlight one node (the rest dims), explain only that part, then wait for him before the next. Empty node shows the whole diagram again.", [
+        tool("clear_ideas", "SCREEN: clear the brainstorm ideas off their screen."),
+        tool("focus_node", "BOARD: walk them through a diagram one step at a time: highlight one node (the rest dims), explain only that part, then wait for them before the next. Empty node shows the whole diagram again.", [
             "node": string("The node's id or label"),
         ]),
         tool("clear_board", "BOARD: remove everything from the board."),
@@ -299,7 +299,7 @@ final class Toolbox {
             "size": string("smaller, larger, or empty to keep it"),
             "side": string("left, right, bottom left, bottom right, or empty to leave it where it is"),
         ]),
-        tool("update_diagram", "BOARD: change a diagram already on the board in place instead of drawing a new one: add, rename, remove or connect nodes. Use when he says add a step, rename that, drop this, connect these.", [
+        tool("update_diagram", "BOARD: change a diagram already on the board in place instead of drawing a new one: add, rename, remove or connect nodes. Use when they say add a step, rename that, drop this, connect these.", [
             "diagram": string("Part of its title; empty means the newest diagram"),
             "add_nodes": ["type": "ARRAY", "items": ["type": "OBJECT", "properties": [
                 "id": string("Short unique id"), "label": string("Two to four words"), "detail": string("Optional short line"),
@@ -316,48 +316,48 @@ final class Toolbox {
                 "from": string("Id or label"), "to": string("Id or label"),
             ] as [String: Any], "required": ["from", "to"]] as [String: Any]] as [String: Any],
         ]),
-        tool("review_due", "STUDY: every flashcard he has seen is saved with spaced repetition. This puts the cards due for review on the board as a deck and says how many. Use when he wants to review or study, and mention due cards in the morning brief.", [
+        tool("review_due", "STUDY: every flashcard they have seen is saved with spaced repetition. This puts the cards due for review on the board as a deck and says how many. Use when they want to review or study, and mention due cards in the morning brief.", [
             "deck": string("Part of a deck name; empty means all decks"),
         ]),
-        tool("mark_card", "STUDY: when you quiz him out loud, record whether he got a flashcard right so it comes back at the right time.", [
-            "deck": string("The deck's title"), "front": string("The card's front, exactly"), "knew": flag("He got it right"),
+        tool("mark_card", "STUDY: when you quiz them out loud, record whether they got a flashcard right so it comes back at the right time.", [
+            "deck": string("The deck's title"), "front": string("The card's front, exactly"), "knew": flag("They got it right"),
         ], required: ["deck", "front", "knew"]),
-        tool("meeting_notes", "Start or stop meeting mode: this call hangs up, the Mac hears both sides of his meeting, shows him live talking points and follow-up questions in a small window the other people can't see, saves the transcript, and when it ends puts the action items on his task sheet and a summary on the board. Use when he says he's starting or ending a meeting or call.", [
+        tool("meeting_notes", "Start or stop meeting mode: this call hangs up, the Mac hears both sides of their meeting, shows them live talking points and follow-up questions in a small window the other people can't see, saves the transcript, and when it ends puts the action items on their task sheet and a summary on the board. Use when they say they're starting or ending a meeting or call.", [
             "on": flag("true to start, false to stop"),
-            "title": string("Who or what the meeting is, if he said, like \"Intro call with Dana, pool builder\""),
-            "goal": string("What he wants out of it, if he said"),
+            "title": string("Who or what the meeting is, if they said, like \"Intro call with Dana, pool builder\""),
+            "goal": string("What they want out of it, if they said"),
         ], required: ["on"]),
-        tool("meetings", "Search his saved meetings (transcripts with summary, decisions and action items) by a name, company or topic. Use when he asks what was said or agreed in a meeting, or before a follow-up with someone he met.", [
+        tool("meetings", "Search their saved meetings (transcripts with summary, decisions and action items) by a name, company or topic. Use when they ask what was said or agreed in a meeting, or before a follow-up with someone they met.", [
             "query": string("Words that should all appear, like a name or company; empty means the latest"),
         ]),
-        tool("daily_recap", "Put today's recap card on the board (time per app, to-dos done and open, notes, cards studied) and get it as text. Use when he asks how his day went or for a recap. It also appears by itself at 6 PM."),
-        tool("export_board", "BOARD: export board items as Markdown: to the clipboard, or to the back office to save as a Notion page in his workspace.", [
+        tool("daily_recap", "Put today's recap card on the board (time per app, to-dos done and open, notes, cards studied) and get it as text. Use when they ask how their day went or for a recap. It also appears by itself at 6 PM."),
+        tool("export_board", "BOARD: export board items as Markdown: to the clipboard, or to the back office to save as a Notion page in their workspace.", [
             "to": string("clipboard (default) or notion"),
             "item": string("Part of an item's title; empty means the whole board"),
         ]),
-        tool("take_note", "NOTES: write something down in his Jarvis notes, without being asked: ideas and decisions from a brainstorm, study notes, facts he will want later. Same title adds to that note.", [
+        tool("take_note", "NOTES: write something down in their Jarvis notes, without being asked: ideas and decisions from a brainstorm, study notes, facts they will want later. Same title adds to that note.", [
             "title": string("Short topic, reuse one to add to it"),
             "text": string("The note, in short lines"),
         ], required: ["title", "text"]),
-        tool("read_notes", "NOTES: search his Jarvis notes. Empty query lists the newest.", [
+        tool("read_notes", "NOTES: search their Jarvis notes. Empty query lists the newest.", [
             "query": string("Words to look for"),
         ]),
-        tool("add_todo", "TASK SHEET: put a to-do on his task sheet without being asked when something needs doing later: a follow up, a promise he made, an idea he wants to act on. He can tap it to have you do it.", [
+        tool("add_todo", "TASK SHEET: put a to-do on their task sheet without being asked when something needs doing later: a follow up, a promise they made, an idea they want to act on. They can tap it to have you do it.", [
             "task": string("The to-do, starting with a verb"),
             "detail": string("Optional context: who, when, why"),
         ], required: ["task"]),
-        tool("log_lesson", "Write in your improvement log what went wrong and what would have worked, right after he corrects you or a tool fails in a way worth fixing. Never put secrets in it.", [
+        tool("log_lesson", "Write in your improvement log what went wrong and what would have worked, right after they correct you or a tool fails in a way worth fixing. Never put secrets in it.", [
             "lesson": string("One or two sentences"),
         ], required: ["lesson"]),
-        tool("set_mode", "Switch mode when the user asks: assist (normal), work (dictation and silent doing), plan (brainstorm and think out loud). This turns Auto off until he turns it back on in the panel.", [
+        tool("set_mode", "Switch mode when the user asks: assist (normal), work (dictation and silent doing), plan (brainstorm and think out loud). This turns Auto off until they turn it back on in the panel.", [
             "mode": string("assist, work or plan"),
         ], required: ["mode"]),
         tool("my_tools", "List the user's apps and services the back office is connected to (Notion, Slack, Stripe, Gmail and more), and which need signing in."),
-        tool(done, "Put LAST in the same reply as the steps that finish his request, when you are sure they will work (open an app or page, type into the field you just clicked, a shortcut). If every step succeeds, the task ends there and `say` is spoken, with no extra look. If any step fails you see the screen and go on. Never with a step that sends, buys or deletes, or when you need to see the result.", [
-            "say": string("What to tell him, a few words, like \"Notes is open.\" Empty to say nothing"),
+        tool(done, "Put LAST in the same reply as the steps that finish their request, when you are sure they will work (open an app or page, type into the field you just clicked, a shortcut). If every step succeeds, the task ends there and `say` is spoken, with no extra look. If any step fails you see the screen and go on. Never with a step that sends, buys or deletes, or when you need to see the result.", [
+            "say": string("What to tell them, a few words, like \"Notes is open.\" Empty to say nothing"),
         ]),
-        tool(endCall, "Turn yourself off: stop listening and go back to waiting for \"Hey Jarvis\". Use when he says turn off, go to sleep, stop listening, that's all or goodbye. Say a two-word goodbye first.", [
-            "quit": flag("Also quit the Jarvis app completely. Only when he says quit, shut down or close Jarvis."),
+        tool(endCall, "Turn yourself off: stop listening and go back to waiting for \"Hey Jarvis\". Use when they say turn off, go to sleep, stop listening, that's all or goodbye. Say a two-word goodbye first.", [
+            "quit": flag("Also quit the Jarvis app completely. Only when they say quit, shut down or close Jarvis."),
         ]),
     ]
 
@@ -440,14 +440,14 @@ final class Toolbox {
                 }
                 self?.onJarvisReply?(reply)
             }
-            return "Handed to the back office; the answer comes back by itself. If he hasn't heard from you that it's under way, say so in a few words. If you said it with this call, don't say it again. First check what he asked: anything in it you haven't answered yet (a fact, a question, a second request) you must answer now. Only if nothing is left, an empty reply."
+            return "Handed to the back office; the answer comes back by itself. If they haven't heard from you that it's under way, say so in a few words. If you said it with this call, don't say it again. First check what they asked: anything in it you haven't answered yet (a fact, a question, a second request) you must answer now. Only if nothing is left, an empty reply."
         case "jarvis_status": return try await JarvisLink.status()
         case "start_claude":
             let id = try await JarvisLink.startThread(project: try text(args, "project"), prompt: try text(args, "prompt"),
                                                       title: (args["title"] as? String).flatMap { $0.isEmpty ? nil : $0 },
                                                       provider: (args["provider"] as? String).flatMap { $0.isEmpty ? nil : $0 },
                                                       model: (args["model"] as? String).flatMap { $0.isEmpty ? nil : $0 })
-            return "Started thread \(id). It works on its own; check with read_thread. Tell him in a few words."
+            return "Started thread \(id). It works on its own; check with read_thread. Tell them in a few words."
         case "claude_threads": return try await JarvisLink.threads(project: try text(args, "project"))
         case "read_thread": return try await JarvisLink.read(thread: try text(args, "thread"))
         case "message_thread":
@@ -502,7 +502,7 @@ final class Toolbox {
             }
             guard !marks.isEmpty else { throw ActionError("No marks to draw: each needs kind, x and y, and text for text.") }
             ScreenInk.shared.draw(marks, on: bounds, clearFirst: args["clear_first"] as? Bool == true)
-            return "Drawn \(marks.count) mark\(marks.count == 1 ? "" : "s") on his screen."
+            return "Drawn \(marks.count) mark\(marks.count == 1 ? "" : "s") on their screen."
         case "clear_screen_drawing":
             ScreenInk.shared.clear()
         case "calculate":
@@ -534,9 +534,9 @@ final class Toolbox {
             guard !ideas.isEmpty else { throw ActionError("No ideas: give at least one.") }
             let center = (args["center"] as? String).flatMap { $0.isEmpty ? nil : $0 }
             guard ScreenFX.shared.burst(center: center, ideas: ideas, add: args["add"] as? Bool ?? false) else {
-                return "Nothing was shown: he turned Screen glow off in Settings. Say the best two or three ideas instead."
+                return "Nothing was shown: they turned Screen glow off in Settings. Say the best two or three ideas instead."
             }
-            return "On his screen. Don't read them all out; talk about the best one or two."
+            return "On their screen. Don't read them all out; talk about the best one or two."
         case "clear_ideas":
             ScreenFX.shared.clearIdeas()
         case "move_board":
@@ -560,7 +560,7 @@ final class Toolbox {
             }
             Board.shared.add(BoardItem(title: deck.isEmpty ? "Review" : "Review: \(deck)",
                                        content: .flashcards(due.map { BoardItem.Flashcard(front: $0.front, back: $0.back, deck: $0.deck) })))
-            return "\(due.count) card\(due.count == 1 ? "" : "s") due, on the board. Quiz him one at a time if he wants; record each answer with mark_card."
+            return "\(due.count) card\(due.count == 1 ? "" : "s") due, on the board. Quiz them one at a time if they want; record each answer with mark_card."
         case "mark_card":
             guard StudyDecks.shared.record(deck: try text(args, "deck"), front: try text(args, "front"), knew: args["knew"] as? Bool == true) else {
                 throw ActionError(StudyDecks.shared.warning ?? "This card is no longer saved.")
@@ -571,7 +571,7 @@ final class Toolbox {
             guard let on = args["on"] as? Bool else { throw ActionError("Missing on") }
             let title = (args["title"] as? String).flatMap { $0.isEmpty ? nil : $0 }
             onMeeting?(on, title, args["goal"] as? String)
-            return on ? "Meeting mode starts in a moment and this call hangs up. Tell him in one short sentence that you'll be in the corner with ideas, and Option Shift M ends it." : "Ending the meeting; the summary and action items show up in his meeting window."
+            return on ? "Meeting mode starts in a moment and this call hangs up. Tell them in one short sentence that you'll be in the corner with ideas, and Option Shift M ends it." : "Ending the meeting; the summary and action items show up in their meeting window."
         case "meetings":
             let found = MeetingSession.search(args["query"] as? String ?? "")
             guard !found.isEmpty else { return "No saved meeting matches." }
@@ -594,10 +594,10 @@ final class Toolbox {
                 ]))
             }
             BoardExport.copy(markdown)
-            return "Copied \(items.count) item\(items.count == 1 ? "" : "s") as Markdown. Tell him in three words."
+            return "Copied \(items.count) item\(items.count == 1 ? "" : "s") as Markdown. Tell them in three words."
         case "take_note":
             let note = try JarvisNotes.shared.write(title: try text(args, "title"), text: try text(args, "text"))
-            return "Saved in notes under \"\(note.title)\". No need to mention it unless he asked."
+            return "Saved in notes under \"\(note.title)\". No need to mention it unless they asked."
         case "read_notes":
             if let warning = JarvisNotes.shared.warning { throw ActionError(warning) }
             let found = JarvisNotes.shared.search(args["query"] as? String ?? "")
@@ -606,7 +606,7 @@ final class Toolbox {
             guard JarvisTasks.shared.add(.todo, try text(args, "task"), state: .waiting, detail: args["detail"] as? String) != nil else {
                 throw ActionError(JarvisTasks.shared.warning ?? "Could not save this task.")
             }
-            return "On his task sheet. Mention it in a few words at most."
+            return "On their task sheet. Mention it in a few words at most."
         case "log_lesson":
             ImprovementLog.shared.lesson(try text(args, "lesson"))
             return "Logged. Say nothing about it."
@@ -736,7 +736,7 @@ final class Toolbox {
             NSRunningApplication(processIdentifier: pid).flatMap { $0.executableURL?.lastPathComponent ?? $0.localizedName }
         }
         if StrayClick.prompt(at: aim, own: getpid(), windows: StrayClick.windows(), name: name) != nil {
-            throw ActionError("Not clicked: that is a macOS permission or password prompt. Only he answers those. Tell him it's waiting for him.")
+            throw ActionError("Not clicked: that is a macOS permission or password prompt. Only the user answers those. Tell them it's waiting for them.")
         }
         let target = try await reach(args)
         overlay.ripple(at: target)
@@ -779,7 +779,7 @@ final class Toolbox {
             } == true
         }
         guard shown else { return }
-        throw ActionError("Not done: a macOS permission or password prompt is in front. Only he answers those. Tell him it's waiting for him.")
+        throw ActionError("Not done: a macOS permission or password prompt is in front. Only the user answers those. Tell them it's waiting for them.")
     }
 
     private func press(_ keys: String, times: Double? = nil) async throws {

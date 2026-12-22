@@ -806,7 +806,7 @@ private final class FakeClaude: @unchecked Sendable {
         client.submit(piece("and then find Sam", "and then find Sam", final: true, first: true))
         client.sendToolResponses([ToolResponse(id: "call-open_app", name: "open_app", body: ["result": "done"], screenshot: nil)])
         try await until { fake.requests.count == 2 }
-        #expect(fake.requests[1].contains("While you were working he said: \"and then find Sam\""))
+        #expect(fake.requests[1].contains("While you were working they said: \"and then find Sam\""))
 
         // And the next request knows what was asked and done.
         client.submit(piece("what did you do", "what did you do", final: true, first: true))

@@ -120,13 +120,13 @@ final class LocalServer {
         let id = (body["id"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? UUID().uuidString
         let source = (body["source"] as? String) ?? "call"
         if let old = jobs[id], old.status == "working" { return reply(200, old.json) }
-        guard !isPaused() else { return reply(409, ["error": "paused: he stopped Jarvis on the Mac"]) }
-        guard !isBusy() else { return reply(409, ["error": "busy: he is using Jarvis on the Mac"]) }
+        guard !isPaused() else { return reply(409, ["error": "paused: they stopped Jarvis on the Mac"]) }
+        guard !isBusy() else { return reply(409, ["error": "busy: they are using Jarvis on the Mac"]) }
         // Same id after a question: the answer goes in as a follow-up. The session that asked is
         // closed by now, so the task itself has to come along.
         var text = task
         if let asked = jobs[id], asked.status == "needs_input" {
-            text = "\(asked.task)\nYou already started on this and asked him \"\(asked.question ?? "")\". His answer: \(task)"
+            text = "\(asked.task)\nYou already started on this and asked them \"\(asked.question ?? "")\". Their answer: \(task)"
         }
         jobs[id] = Job(id: id, task: text, source: source)
         prune()

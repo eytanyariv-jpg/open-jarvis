@@ -36,13 +36,13 @@ enum Personality: String, CaseIterable, Sendable {
         var lines: [String] = []
         if let rule = personality.rule { lines.append(rule) }
         if walk {
-            lines.append("WALK MODE: he is away from the screen (walking, driving). Say everything out loud in plain sentences; never rely on the board, cards or the screen, and don't do screen work unless he asks. Hand bigger jobs to the back office.")
+            lines.append("WALK MODE: they are away from the screen (walking, driving). Say everything out loud in plain sentences; never rely on the board, cards or the screen, and don't do screen work unless they ask. Hand bigger jobs to the back office.")
         }
         if let glossary {
-            lines.append("HIS WORDS (what his shorthand and nicknames mean):\n" + glossary)
+            lines.append("THEIR WORDS (what their shorthand and nicknames mean):\n" + glossary)
         }
         if whisper, isQuietHours(date, calendar: calendar) {
-            lines.append("LATE NIGHT: it's late where he is. Keep every reply to one short, calm sentence.")
+            lines.append("LATE NIGHT: it's late where they are. Keep every reply to one short, calm sentence.")
         }
         return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
