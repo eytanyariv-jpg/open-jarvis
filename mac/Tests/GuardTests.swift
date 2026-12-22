@@ -5,7 +5,7 @@ import Testing
 @MainActor @Suite struct ScriptGuardTests {
     @Test(arguments: [
         #"do shell script "ls""#,
-        #"do   shell	script "ls""#,
+        #"do   shell\#tscript "ls""#,
         "do shell ¬\n script \"ls\"",
         #"do (* a (* nested *) note *) shell script "ls""#,
         "do shell -- not a script\n script \"ls\"",
