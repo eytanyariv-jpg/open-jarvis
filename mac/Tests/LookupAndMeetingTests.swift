@@ -24,7 +24,7 @@ import Testing
     }
 }
 
-@Suite struct MeetingFileTests {
+@Suite struct MeetingFileNameTests {
     @Test func twoMeetingsInOneMinuteKeepTheirFiles() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
