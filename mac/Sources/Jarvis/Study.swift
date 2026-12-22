@@ -187,12 +187,17 @@ enum BoardExport {
             out += bullets.map { "- \($0)" }.joined(separator: "\n")
         case let .diagram(kind, nodes, edges):
             let label = Dictionary(uniqueKeysWithValues: nodes.map { ($0.id, $0.label) })
-            if kind == .mindmap, let root = nodes.first {
-                out += "- **\(root.label)**\n"
-                for node in nodes.dropFirst() {
-                    let child = edges.contains { $0.from != root.id && $0.to == node.id }
-                    out += (child ? "    - " : "  - ") + node.label + (node.detail.map { ": " + $0 } ?? "") + "\n"
+            if kind == .mindmap, !nodes.isEmpty {
+                // The same tree the board draws, so every node sits under its own branch.
+                let tree = DiagramLayout.tree(nodes, edges)
+                func list(_ id: String, _ depth: Int) {
+                    guard let node = nodes.first(where: { $0.id == id }) else { return }
+                    let label = depth == 0 ? "**\(node.label)**" : node.label
+                    let detail = node.detail.map { ": " + $0 } ?? ""
+                    out += String(repeating: "  ", count: depth) + "- \(label)\(detail)\n"
+                    for kid in tree.kids[id] ?? [] { list(kid, depth + 1) }
                 }
+                list(tree.root, 0)
             } else {
                 out += nodes.enumerated().map { "\($0 + 1). \($1.label)" + ($1.detail.map { ": " + $0 } ?? "") }.joined(separator: "\n")
                 let linked = edges.filter { $0.label != nil }

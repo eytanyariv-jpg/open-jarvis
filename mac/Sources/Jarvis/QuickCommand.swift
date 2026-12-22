@@ -49,7 +49,11 @@ enum QuickCommand {
         case "pause_all": return "Stopped everything. Say \"resume everything\" to undo"
         case "resume_all": return "Resumed"
         case "self_check": return SelfCheck.summary(SelfCheck.run())
-        case "set_timer": return "Timer set: \(call.args["label"] as? String ?? "Timer")"
+        case "set_timer":
+            // Says the length back, so a misheard one is caught.
+            let label = call.args["label"] as? String ?? "Timer"
+            let length = (call.args["minutes"] as? Double).map { " for " + Rhythm.length($0) } ?? ""
+            return "Timer set\(length)" + (label == "Timer" ? "" : ": \(label)")
         case "hud": return call.args["on"] as? Bool == true ? "HUD on" : "HUD off"
         case "suit_up": return "Suited up"
         case "forget_last_note": return "Forgotten"

@@ -35,18 +35,25 @@ final class Savings: ObservableObject {
         return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 
+    /// The key of a day that many days earlier. Counts calendar days: going back 24 hours at a time
+    /// skips a day, or lands on one twice, where the clocks change.
+    nonisolated static func dayKey(_ back: Int, before date: Date, calendar: Calendar = .current) -> String {
+        let noon = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: date) ?? date
+        return dayKey(calendar.date(byAdding: .day, value: -back, to: noon) ?? noon, calendar: calendar)
+    }
+
     func record(tools: [String], at date: Date = Date()) {
         let day = Self.dayKey(date)
         days[day, default: 0] += Self.estimate(tools: tools)
         // Keep two months.
-        let cutoff = Self.dayKey(date.addingTimeInterval(-60 * 86400))
+        let cutoff = Self.dayKey(60, before: date)
         days = days.filter { $0.key >= cutoff }
         defaults.set(days, forKey: Self.key)
     }
 
     /// The last seven days including today.
     func week(until date: Date = Date()) -> Double {
-        (0..<7).reduce(0) { $0 + (days[Self.dayKey(date.addingTimeInterval(-Double($1) * 86400))] ?? 0) }
+        (0..<7).reduce(0) { $0 + (days[Self.dayKey($1, before: date)] ?? 0) }
     }
 
     nonisolated static func format(_ seconds: Double) -> String {

@@ -398,10 +398,9 @@ enum DiagramLayout {
         return neighbors
     }
 
-    /// A tree: the most connected node, its branches, then their children, each in its own
-    /// column so nothing can overlap. A root with only plain branches gets them on both sides, and
-    /// a map too deep for three columns becomes an outline with a row for every node.
-    private static func mindmap(_ nodes: [BoardItem.Node], _ edges: [BoardItem.Edge]) -> ([String: CGPoint], CGSize) {
+    /// A mind map's center, each node's children, and how far out each node is. A node that
+    /// nothing connects to hangs off the center.
+    static func tree(_ nodes: [BoardItem.Node], _ edges: [BoardItem.Edge]) -> (root: String, kids: [String: [String]], depth: [String: Int]) {
         let root = root(nodes, edges), neighbors = neighbors(edges)
         var kids: [String: [String]] = [:], depth = [root: 0], queue = [root]
         while !queue.isEmpty {
@@ -413,6 +412,14 @@ enum DiagramLayout {
             }
         }
         for node in nodes where depth[node.id] == nil { depth[node.id] = 1; kids[root, default: []].append(node.id) }
+        return (root, kids, depth)
+    }
+
+    /// A tree: the most connected node, its branches, then their children, each in its own
+    /// column so nothing can overlap. A root with only plain branches gets them on both sides, and
+    /// a map too deep for three columns becomes an outline with a row for every node.
+    private static func mindmap(_ nodes: [BoardItem.Node], _ edges: [BoardItem.Edge]) -> ([String: CGPoint], CGSize) {
+        let (root, kids, depth) = tree(nodes, edges)
         let step = CGSize(width: node.width + gap.width, height: node.height + gap.height)
         let branches = kids[root] ?? [], deepest = depth.values.max() ?? 0
         var positions: [String: CGPoint] = [:]

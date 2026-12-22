@@ -114,6 +114,13 @@ final class Rhythm: ObservableObject {
         return "\(seconds)s"
     }
 
+    /// "45 min", "1 h 30 min", "90 sec" for a length in minutes.
+    nonisolated static func length(_ minutes: Double) -> String {
+        let seconds = Int((minutes * 60).rounded())
+        if seconds % 60 != 0 { return seconds < 120 ? "\(seconds) sec" : "\(seconds / 60) min \(seconds % 60) sec" }
+        return Savings.format(Double(seconds))
+    }
+
     func describe(now: Date = Date()) -> String {
         timers.isEmpty ? "No timers running." : timers.map { "\($0.focus ? "Focus" : "Timer") \"\($0.label)\": \(Self.remaining($0, now: now)) left" }.joined(separator: "; ")
     }
@@ -131,14 +138,11 @@ final class Rhythm: ObservableObject {
         Self.streak(focusDays, until: date)
     }
 
-    nonisolated static func streak(_ days: Set<String>, until date: Date) -> Int {
-        var day = date
-        if !days.contains(Savings.dayKey(day)) { day = day.addingTimeInterval(-86400) }
+    nonisolated static func streak(_ days: Set<String>, until date: Date, calendar: Calendar = .current) -> Int {
+        func finished(_ back: Int) -> Bool { days.contains(Savings.dayKey(back, before: date, calendar: calendar)) }
+        let start = finished(0) ? 0 : 1
         var count = 0
-        while days.contains(Savings.dayKey(day)) {
-            count += 1
-            day = day.addingTimeInterval(-86400)
-        }
+        while finished(start + count) { count += 1 }
         return count
     }
 
@@ -146,27 +150,94 @@ final class Rhythm: ObservableObject {
         if let data = try? JSONEncoder().encode(timers) { defaults.set(data, forKey: "timers") }
     }
 
-    /// "set a timer for 10 minutes", "timer 5 min for tea", "remind me in 20 minutes": minutes and a label.
+    /// "set a timer for 10 minutes", "remind me to call Bob in an hour and a half": minutes and a label.
+    /// Runs with no model to catch a mistake, so anything it can't account for in full is nil and
+    /// goes to Claude: "cancel my 10 minute timer", "twenty or thirty minutes", "every 10 minutes".
     nonisolated static func spoken(_ phrase: String) -> (minutes: Double, label: String)? {
-        let words = phrase.lowercased().split(separator: " ").map(String.init)
-        guard words.contains(where: { $0 == "timer" || $0 == "remind" }), words.count <= 12 else { return nil }
-        let numbers: [String: Double] = ["a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "ten": 10, "fifteen": 15,
-                                         "twenty": 20, "thirty": 30, "forty": 40, "forty-five": 45, "sixty": 60, "half": 0.5]
-        for (i, word) in words.enumerated() where i + 1 < words.count {
-            guard let value = Double(word) ?? numbers[word] else { continue }
-            let unit = words[i + 1]
-            let minutes: Double
-            if unit.hasPrefix("sec") { minutes = value / 60 }
-            else if unit.hasPrefix("min") { minutes = value }
-            else if unit.hasPrefix("hour") || unit.hasPrefix("hr") { minutes = value * 60 }
-            else if word == "half", unit == "an", words.count > i + 2, words[i + 2].hasPrefix("hour") { minutes = 30 }
-            else { continue }
-            var label = ""
-            if let f = words.lastIndex(of: "for"), f > i + 1 { label = words[(f + 1)...].joined(separator: " ") }
-            else if let t = words.lastIndex(of: "to"), t > i + 1 { label = words[(t + 1)...].joined(separator: " ") }
-            return (minutes, label.isEmpty ? "Timer" : label.prefix(1).uppercased() + label.dropFirst())
+        var said = phrase.lowercased().replacingOccurrences(of: "-", with: " ").split(whereSeparator: \.isWhitespace)
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ".,!?")) }.filter { !$0.isEmpty }
+        if said.first == "please" { said.removeFirst() }
+        let words = said
+        guard words.count <= 16, words.contains("timer") || words.contains("remind"),
+              let found = words.indices.lazy.compactMap({ i in duration(words, at: i).map { (start: i, minutes: $0.minutes, end: $0.end) } }).first,
+              found.minutes > 0, found.minutes <= 24 * 60 else { return nil }
+        let before = Array(words[..<found.start])
+        var after = Array(words[found.end...])
+
+        guard before.first.map({ ["set", "start", "timer", "remind", "give", "create"].contains($0) }) ?? true else { return nil }
+        var label: [String] = []
+        if before.starts(with: ["remind", "me", "to"]), before.last == "in" {
+            // "remind me to call mom in 10 minutes"
+            label = Array(before.dropFirst(3).dropLast())
+            guard !label.isEmpty else { return nil }
+        } else {
+            let plain: Set<String> = ["set", "start", "give", "create", "remind", "me", "a", "an", "the", "another", "new", "timer", "for", "in", "of", "to"]
+            guard before.allSatisfy(plain.contains) else { return nil }
         }
-        return nil
+
+        if after.starts(with: ["from", "now"]) { after.removeFirst(2) }
+        // Quick commands drop a closing "now".
+        if after == ["from"] { after = [] }
+        if after.first == "timer" { after.removeFirst() }
+        if after.last == "please" { after.removeLast() }
+        if let lead = after.first {
+            guard label.isEmpty, ["for", "to", "about", "that", "called", "named"].contains(lead), after.count > 1,
+                  !after.indices.contains(where: { duration(after, at: $0) != nil }) else { return nil }
+            label = Array(after.dropFirst())
+        }
+        let text = label.joined(separator: " ")
+        return (found.minutes, text.isEmpty ? "Timer" : text.prefix(1).uppercased() + text.dropFirst())
+    }
+
+    /// A length of time that starts at `start`, in minutes, and the index after it: "forty five
+    /// minutes", "2 and a half hours", "half an hour", "an hour and 20 minutes".
+    nonisolated private static func duration(_ words: [String], at start: Int) -> (minutes: Double, end: Int)? {
+        func word(_ i: Int) -> String? { i < words.count ? words[i] : nil }
+        func unit(_ i: Int) -> Double? {
+            switch word(i) {
+            case "s", "sec", "secs", "second", "seconds": return 1 / 60
+            case "m", "min", "mins", "minute", "minutes": return 1
+            case "h", "hr", "hrs", "hour", "hours": return 60
+            default: return nil
+            }
+        }
+        func half(_ i: Int) -> Bool { word(i) == "and" && word(i + 1) == "a" && word(i + 2) == "half" }
+
+        if word(start) == "half" || (word(start) == "a" && word(start + 1) == "half") {
+            var i = start + (word(start) == "half" ? 1 : 2)
+            if word(i) == "a" || word(i) == "an" { i += 1 }
+            return unit(i).map { (0.5 * $0, i + 1) }
+        }
+        guard let number = Self.number(words, at: start) else { return nil }
+        var i = number.end, amount = number.value
+        if half(i), unit(i + 3) != nil { amount += 0.5; i += 3 }
+        guard let size = unit(i) else { return nil }
+        var minutes = amount * size
+        i += 1
+        if half(i) { return (minutes + 0.5 * size, i + 3) }
+        // The smaller part, if there is one: "and 20 minutes", "30 seconds".
+        let next = word(i) == "and" ? i + 1 : i
+        if let more = Self.number(words, at: next), let smaller = unit(more.end), smaller < size {
+            minutes += more.value * smaller
+            i = more.end + 1
+        }
+        return (minutes, i)
+    }
+
+    /// "45", "1.5", "a", "forty", "forty five".
+    nonisolated private static func number(_ words: [String], at i: Int) -> (value: Double, end: Int)? {
+        guard i < words.count else { return nil }
+        let small = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen",
+                     "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
+        let tens = ["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
+        let word = words[i]
+        if word.first?.isNumber == true { return Double(word).map { ($0, i + 1) } }
+        if word == "a" || word == "an" { return (1, i + 1) }
+        if let index = small.firstIndex(of: word) { return (Double(index + 1), i + 1) }
+        guard let index = tens.firstIndex(of: word) else { return nil }
+        let value = Double(index + 2) * 10
+        if i + 1 < words.count, let one = small.prefix(9).firstIndex(of: words[i + 1]) { return (value + Double(one + 1), i + 2) }
+        return (value, i + 1)
     }
 }
 

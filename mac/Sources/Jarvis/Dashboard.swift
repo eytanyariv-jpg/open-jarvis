@@ -88,11 +88,10 @@ struct DashboardData: Equatable, Sendable {
 
     /// The last `days` days of sends in the Mac's time zone, oldest first, empty days kept.
     nonisolated static func bars(_ byDay: [String: Int], now: Date, days: Int = 14, timeZone: TimeZone = .current) -> [(day: String, sent: Int)] {
-        let format = DateFormatter()
-        format.dateFormat = "yyyy-MM-dd"
-        format.timeZone = timeZone
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
         return (0..<days).reversed().map { back in
-            let day = format.string(from: now.addingTimeInterval(Double(-back) * 86_400))
+            let day = Savings.dayKey(back, before: now, calendar: calendar)
             return (day, byDay[day] ?? 0)
         }
     }
