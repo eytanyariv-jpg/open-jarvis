@@ -29,8 +29,8 @@ export PATH="$root/bin:$PATH"
 app=.build/Jarvis.app
 bin="$app/Contents/MacOS/Jarvis"
 ./scripts/bundle.sh --universal
-lipo -verify_arch arm64 "$bin"
-lipo -verify_arch x86_64 "$bin"
+lipo "$bin" -verify_arch arm64
+lipo "$bin" -verify_arch x86_64
 codesign --verify --deep --all-architectures --strict "$app"
 cp "$bin" first-build
 if FORCE_ARCH=arm64 ./scripts/bundle.sh --universal >/dev/null 2>&1; then

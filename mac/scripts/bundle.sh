@@ -24,11 +24,11 @@ for target in "${targets[@]}"; do
     swift build "${flags[@]}"
     product=$(swift build "${flags[@]}" --show-bin-path)
     cp -X "$product/Jarvis" "$stage/$target"
-    lipo -verify_arch "$target" "$stage/$target"
+    lipo "$stage/$target" -verify_arch "$target"
     slices+=("$stage/$target")
 done
 lipo -create "${slices[@]}" -output "$binary"
-for target in "${targets[@]}"; do lipo -verify_arch "$target" "$binary"; done
+for target in "${targets[@]}"; do lipo "$binary" -verify_arch "$target"; done
 [ -f scripts/AppIcon.icns ] || scripts/make-icon.sh
 cp -X scripts/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
 cp -X scripts/Info.plist "$app/Contents/Info.plist"
