@@ -1133,13 +1133,13 @@ extension BoardWindow {
                            "body": "Up from $410 last spring. Lemon bars sold out first both days."]),
             ("show_diagram", ["title": "Next bake sale", "kind": "flow", "focus": "bake",
                 "nodes": [
-                    ["id": "poll", "label": "Ask what people want", "detail": "Monday", "icon": "list.bullet.rectangle"],
+                    ["id": "poll", "label": "Ask around", "detail": "Monday", "icon": "list.bullet.rectangle"],
                     ["id": "shop", "label": "Buy ingredients", "icon": "cart"],
                     ["id": "bake", "label": "Bake in two teams", "detail": "Friday night", "icon": "flame"],
                     ["id": "sell", "label": "Sell at the game", "icon": "sportscourt"],
                     ["id": "count", "label": "Count and thank", "icon": "checkmark.seal"],
                 ],
-                "edges": [["from": "poll", "to": "shop", "label": "top five"], ["from": "shop", "to": "bake"], ["from": "bake", "to": "sell"], ["from": "sell", "to": "count"]]]),
+                "edges": [["from": "poll", "to": "shop"], ["from": "shop", "to": "bake"], ["from": "bake", "to": "sell"], ["from": "sell", "to": "count"]]]),
         ],
         "map": [
             ("show_diagram", ["title": "Photosynthesis", "kind": "mindmap", "focus": "light",
