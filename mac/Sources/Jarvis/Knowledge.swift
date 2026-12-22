@@ -51,15 +51,16 @@ enum Knowledge {
     /// changes mid-search. Limit concurrent memory use by reading one query at a time.
     private static let reader = Reader()
     private actor Reader {
-        func lookup(_ query: String, terms: [String], notes: [Hit], key: SymmetricKey?) throws -> (text: String, names: [String]) {
+        func lookup(_ query: String, terms: [String], notes: [Document], key: SymmetricKey?) throws -> (text: String, names: [String]) {
             let snapshot = try Knowledge.readDocuments(in: Knowledge.folders)
-            let alike = try Knowledge.soundAlikes(terms, in: snapshot.documents)
+            let documents = snapshot.documents + notes
+            let alike = try Knowledge.soundAlikes(terms, in: documents)
             let words = terms.map { alike[$0]?.lowercased() ?? $0 }
-            let files = try Knowledge.search(words, in: snapshot.documents, limit: 8)
+            let files = try Knowledge.search(words, in: documents, limit: 8)
             try Task.checkCancellation()
             let logs = ImprovementLog.export(days: 30, key: key)
             let calls = try Knowledge.pastTalks(words, lines: logs)
-            let best = (files + notes + calls).sorted { $0.score > $1.score }.prefix(8)
+            let best = (files + calls).sorted { $0.score > $1.score }.prefix(8)
             var sections = terms.compactMap { word in alike[word].map { "\"\(word)\" is probably \($0), misheard." } }
             if best.isEmpty {
                 sections.append("Nothing about \"\(query)\" in the sources searched. Try fewer or different words.")
@@ -174,7 +175,7 @@ enum Knowledge {
         try Task.checkCancellation()
         let asked = terms(query)
         guard !asked.isEmpty else { return "Say what to look up: a person, client, project, place or topic." }
-        let notes = JarvisNotes.shared.search(query, limit: 5).map { Hit(source: "note: \($0.title)", score: 5, text: $0.text) }
+        let notes = JarvisNotes.shared.notes.map { Document(label: "note", name: $0.title, text: $0.text) }
         let local = try await reader.lookup(query, terms: asked, notes: notes, key: ActivityMemory.key())
         try Task.checkCancellation()
         let remote = await company(([query] + local.names).joined(separator: " "))
@@ -205,7 +206,24 @@ enum Knowledge {
     nonisolated static func terms(_ query: String) -> [String] {
         let skip: Set<String> = ["the", "and", "for", "with", "about", "what", "who", "how", "his", "her", "my", "me", "did", "does", "was", "are", "is", "a", "an", "of", "to", "in", "on"]
         return query.lowercased().split { !$0.isLetter && !$0.isNumber && $0 != "-" && $0 != "@" && $0 != "." }
-            .map(String.init).filter { $0.count >= 2 && !skip.contains($0) }
+            // "Dana." at the end of a question is Dana.
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ".-@")) }.filter { $0.count >= 2 && !skip.contains($0) }
+    }
+
+    /// Where a word is in a text. One of up to three letters has to stand alone, give or take a
+    /// plural: "Sam" is not in "the same", nor "AI" in "said". Longer ones also match inside a word.
+    nonisolated static func range(of word: String, in text: String) -> Range<String.Index>? {
+        guard word.count <= 3, word.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) else { return text.range(of: word, options: .caseInsensitive) }
+        func ends(_ index: String.Index) -> Bool { index == text.endIndex || !(text[index].isLetter || text[index].isNumber) }
+        var from = text.startIndex
+        while let found = text.range(of: word, options: .caseInsensitive, range: from..<text.endIndex) {
+            let starts = found.lowerBound == text.startIndex || ends(text.index(before: found.lowerBound))
+            let after = found.upperBound
+            let plural = after < text.endIndex && (text[after] == "s" || text[after] == "S") && ends(text.index(after: after))
+            if starts, ends(after) || plural { return found }
+            from = after
+        }
+        return nil
     }
 
     /// Stable ties follow the configured folder order, then filename and paragraph.
@@ -239,7 +257,7 @@ enum Knowledge {
     /// a long bullet list is one paragraph, and cutting it from the top can drop the very line that matched.
     nonisolated static func excerpt(_ text: String, words: [String], limit: Int = 900) -> String {
         guard text.count > limit,
-              let match = words.compactMap({ text.range(of: $0, options: .caseInsensitive)?.lowerBound }).min(),
+              let match = words.compactMap({ range(of: $0, in: text)?.lowerBound }).min(),
               text.distance(from: text.startIndex, to: match) > limit / 2 else { return String(text.prefix(limit)) }
         let from = text.index(match, offsetBy: -limit / 3)
         // From the start of a line if there is one before the match.
@@ -248,7 +266,7 @@ enum Knowledge {
     }
 
     nonisolated static func score(_ hay: String, _ words: [String]) -> Int {
-        words.reduce(0) { $0 + (hay.contains($1) ? 2 : 0) }
+        words.reduce(0) { $0 + (range(of: $1, in: hay) == nil ? 0 : 2) }
     }
 
     /// What he asked and Jarvis answered on earlier calls (the improvement log, 30 days).

@@ -40,7 +40,7 @@ enum Router {
                     "system": prompt,
                     "thinking": ["type": "disabled"],
                     "output_config": ["effort": "low"],
-                    "messages": [["role": "user", "content": "Current mode: \(current.routeName)\nHe said: \(words)"]],
+                    "messages": [["role": "user", "content": "Current mode: \(current.routeName)\nThey said: \(words)"]],
                 ]
                 guard let reply = try? await ClaudeClient.post(body, key: key) else { return nil }
                 let content = reply["content"] as? [[String: Any]] ?? []

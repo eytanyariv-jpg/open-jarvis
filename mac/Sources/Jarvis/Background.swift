@@ -212,8 +212,7 @@ final class BackgroundHands {
             process.standardOutput = output
             process.standardError = errors
             try process.run()
-            input.fileHandleForWriting.write(Data(source.utf8))
-            try? input.fileHandleForWriting.close()
+            JarvisLink.write(source, to: input)
             // A script that hangs is usually waiting on an app's dialog; 30 s of silence cost more than a retry.
             let limit = 15.0
             let timer = DispatchWorkItem { if process.isRunning { process.terminate() } }

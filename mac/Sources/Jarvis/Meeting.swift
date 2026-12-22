@@ -54,6 +54,21 @@ struct MeetingRecord: Equatable {
         return "\(stamp)-\(Self.slug(summary?.title ?? title)).md"
     }
 
+    /// How the meeting is introduced to the model.
+    var heading: String { "MEETING: \(title)" + (goal.isEmpty ? "" : "\nTHE USER'S GOAL: \(goal)") }
+
+    /// Where to save: the file already in use for this meeting, or a name no other meeting has.
+    /// Two short ones can start in the same minute, and the second must not replace the first.
+    func file(in folder: URL, using current: URL?) -> URL {
+        let base = (fileName as NSString).deletingPathExtension
+        var file = folder.appendingPathComponent(fileName), copy = 2
+        while file.path != current?.path, FileManager.default.fileExists(atPath: file.path) {
+            file = folder.appendingPathComponent("\(base)-\(copy).md")
+            copy += 1
+        }
+        return file
+    }
+
     nonisolated static let stampFormat: DateFormatter = {
         let format = DateFormatter()
         format.locale = Locale(identifier: "en_US_POSIX")
@@ -535,7 +550,7 @@ final class MeetingSession: ObservableObject {
         if let profile = Settings.profile { context += "WHAT YOU KNOW ABOUT \(Settings.userName.uppercased())\n\(profile.prefix(6000))\n\n" }
         if let earlier { context += "LAST TIME (an earlier meeting on this)\n\(earlier)\n\n" }
         let user = """
-        \(context)MEETING: \(record.title)\(record.goal.isEmpty ? "" : "\nHIS GOAL: \(record.goal)")
+        \(context)\(record.heading)
         CARDS YOU ALREADY SHOWED: \(earlierCards.isEmpty ? "none" : earlierCards.joined(separator: " | "))
         TRANSCRIPT, LAST FEW MINUTES:
         \(record.transcript(last: 300))
@@ -559,7 +574,7 @@ final class MeetingSession: ObservableObject {
             stage = .failed("No Claude key, so no summary. The transcript is saved.")
             return
         }
-        let user = "MEETING: \(record.title)\(record.goal.isEmpty ? "" : "\nHIS GOAL: \(record.goal)")\nTRANSCRIPT:\n\(record.transcript().suffix(150_000))"
+        let user = "\(record.heading)\nTRANSCRIPT:\n\(record.transcript().suffix(150_000))"
         let reply = try? await MeetingCoach.ask(model: MeetingCoach.summaryModel, system: MeetingCoach.summaryPrompt, user: user,
                                                 maxTokens: 3000, effort: "medium", key: key)
         guard let summary = MeetingRecord.parseSummary(reply ?? "") else {
@@ -608,7 +623,7 @@ final class MeetingSession: ObservableObject {
         guard let record, let folder = MeetingRecord.folder else { return false }
         let manager = FileManager.default
         try? manager.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        let file = folder.appendingPathComponent(record.fileName)
+        let file = record.file(in: folder, using: savedFile)
         do {
             try record.markdown().write(to: file, atomically: true, encoding: .utf8)
             try? manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
@@ -624,11 +639,10 @@ final class MeetingSession: ObservableObject {
     nonisolated static func search(_ query: String, limit: Int = 3) -> [(URL, String)] {
         guard let folder = MeetingRecord.folder,
               let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else { return [] }
-        let words = query.lowercased().split(separator: " ").map(String.init)
+        let words = Knowledge.terms(query)
         return files.filter { $0.pathExtension == "md" }.sorted { $0.lastPathComponent > $1.lastPathComponent }.compactMap { file in
             guard let text = try? String(contentsOf: file, encoding: .utf8) else { return nil }
-            let hay = text.lowercased()
-            return words.allSatisfy { hay.contains($0) } ? (file, text) : nil
+            return words.allSatisfy { Knowledge.range(of: $0, in: text) != nil } ? (file, text) : nil
         }.prefix(limit).map { $0 }
     }
 }
