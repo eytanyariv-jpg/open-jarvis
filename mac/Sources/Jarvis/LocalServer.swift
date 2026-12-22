@@ -41,14 +41,16 @@ final class LocalServer {
     /// Runs one task on the Mac and calls back once with what Jarvis said, or nil if it failed.
     private let run: (_ task: String, _ source: String, _ done: @escaping (String?) -> Void) -> Void
     private let isBusy: () -> Bool
+    private let isPaused: () -> Bool
     private(set) var jobs: [String: Job] = [:]
     private var waiting: [String] = []
     private var running: String?
     private var watchers: [String: [(Job) -> Void]] = [:]
 
-    init(token: String, isBusy: @escaping () -> Bool = { false }, run: @escaping (_ task: String, _ source: String, _ done: @escaping (String?) -> Void) -> Void) {
+    init(token: String, isBusy: @escaping () -> Bool = { false }, isPaused: @escaping () -> Bool = { Pause.isOn }, run: @escaping (_ task: String, _ source: String, _ done: @escaping (String?) -> Void) -> Void) {
         self.token = token
         self.isBusy = isBusy
+        self.isPaused = isPaused
         self.run = run
     }
 
@@ -118,7 +120,7 @@ final class LocalServer {
         let id = (body["id"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? UUID().uuidString
         let source = (body["source"] as? String) ?? "call"
         if let old = jobs[id], old.status == "working" { return reply(200, old.json) }
-        guard !Pause.isOn else { return reply(409, ["error": "paused: he stopped Jarvis on the Mac"]) }
+        guard !isPaused() else { return reply(409, ["error": "paused: he stopped Jarvis on the Mac"]) }
         guard !isBusy() else { return reply(409, ["error": "busy: he is using Jarvis on the Mac"]) }
         // Same id after a question: the answer goes in as a follow-up. The session that asked is
         // closed by now, so the task itself has to come along.
@@ -145,6 +147,18 @@ final class LocalServer {
 
     private func next() {
         guard running == nil, !waiting.isEmpty else { return }
+        // "Stop everything" covers what was already in line, not just new requests.
+        guard !isPaused() else {
+            let stopped = waiting
+            waiting = []
+            for id in stopped {
+                guard var job = jobs[id] else { continue }
+                (job.status, job.reply) = ("failed", "Not started: Jarvis is stopped on the Mac.")
+                jobs[id] = job
+                watchers.removeValue(forKey: id)?.forEach { $0(job) }
+            }
+            return
+        }
         let id = waiting.removeFirst()
         guard let job = jobs[id] else { return next() }
         running = id

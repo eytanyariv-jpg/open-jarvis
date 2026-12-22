@@ -141,30 +141,30 @@ struct PanelView: View {
 
     var body: some View {
         layout
-        .onChange(of: speaks) { Settings.voiceOutput = speaks; agent.voiceOutputChanged() }
-        .onChange(of: voice) { Settings.voice = voice; agent.voiceChanged() }
-        .onChange(of: volume) { Settings.voiceVolume = Float(volume) }
-        .onChange(of: sideBySide) { Settings.sideBySide = sideBySide }
-        .onChange(of: sounds) { Settings.sounds = sounds }
-        .onChange(of: toasts) { Settings.toasts = toasts }
-        .onChange(of: whisper) { Settings.whisperAtNight = whisper }
-        .onChange(of: personality) { Settings.personality = personality }
-        .onReceive(NotificationCenter.default.publisher(for: Pause.changed)) { _ in paused = Pause.isOn }
-        .onChange(of: screenGlow) {
-            Settings.screenGlow = screenGlow
-            if !screenGlow { ScreenFX.shared.aura(nil, working: false); ScreenFX.shared.clearIdeas() }
-        }
-        .onChange(of: openAtLogin) {
-            // Flipping back below lands here again, and must not undo what was just asked for.
-            guard openAtLogin != LoginItem.isOn else { return }
-            LoginItem.set(openAtLogin)
-            openAtLogin = LoginItem.isOn
-        }
-        .onChange(of: wakeWord) {
-            Settings.wakeWord = wakeWord
-            if wakeWord, wakeDenied { Permissions.openSettings("Privacy_SpeechRecognition") }
-            agent.wakeWordChanged()
-        }
+            .onChange(of: speaks) { Settings.voiceOutput = speaks; agent.voiceOutputChanged() }
+            .onChange(of: voice) { Settings.voice = voice; agent.voiceChanged() }
+            .onChange(of: volume) { Settings.voiceVolume = Float(volume) }
+            .onChange(of: sideBySide) { Settings.sideBySide = sideBySide }
+            .onChange(of: sounds) { Settings.sounds = sounds }
+            .onChange(of: toasts) { Settings.toasts = toasts }
+            .onChange(of: whisper) { Settings.whisperAtNight = whisper }
+            .onChange(of: personality) { Settings.personality = personality }
+            .onReceive(NotificationCenter.default.publisher(for: Pause.changed)) { _ in paused = Pause.isOn }
+            .onChange(of: screenGlow) {
+                Settings.screenGlow = screenGlow
+                if !screenGlow { ScreenFX.shared.aura(nil, working: false); ScreenFX.shared.clearIdeas() }
+            }
+            .onChange(of: openAtLogin) {
+                // Flipping back below lands here again, and must not undo what was just asked for.
+                guard openAtLogin != LoginItem.isOn else { return }
+                LoginItem.set(openAtLogin)
+                openAtLogin = LoginItem.isOn
+            }
+            .onChange(of: wakeWord) {
+                Settings.wakeWord = wakeWord
+                if wakeWord, wakeDenied { Permissions.openSettings("Privacy_SpeechRecognition") }
+                agent.wakeWordChanged()
+            }
     }
 
     private var layout: some View {

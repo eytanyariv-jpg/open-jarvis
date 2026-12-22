@@ -66,7 +66,8 @@ enum DictationFormat {
         for filler in ["um", "uh", "uhm", "umm", "erm", "er", "ah", "hmm", "mm"] {
             text = text.replacingOccurrences(of: "(?i)[ ,]+\(filler)[,.]?(?= )", with: "", options: .regularExpression)
         }
-        text = text.replacingOccurrences(of: "\\b(\\w+)( \\1\\b)+", with: "$1", options: [.regularExpression, .caseInsensitive])
+        // Letters only: "555 555 0100" is a phone number, not a stutter.
+        text = text.replacingOccurrences(of: "\\b([\\p{L}']+)( \\1\\b)+", with: "$1", options: [.regularExpression, .caseInsensitive])
         text = text.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
         guard let first = text.first else { return "" }
         text = first.uppercased() + text.dropFirst()

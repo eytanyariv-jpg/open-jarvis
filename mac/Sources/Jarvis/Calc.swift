@@ -136,9 +136,11 @@ struct Calc {
         case ("sqrt", 1): guard x >= 0 else { throw Failure(message: "No real square root of a negative number") }; return sqrt(x)
         case ("cbrt", 1): return cbrt(x)
         case ("abs", 1): return abs(x)
-        case ("sin", 1): return sin(angle)
-        case ("cos", 1): return cos(angle)
-        case ("tan", 1): return tan(angle)
+        case ("sin", 1): return Self.snapped(sin(angle), at: angle)
+        case ("cos", 1): return Self.snapped(cos(angle), at: angle)
+        case ("tan", 1):
+            guard Self.snapped(cos(angle), at: angle) != 0 else { throw Failure(message: "tan isn't defined there") }
+            return Self.snapped(tan(angle), at: angle)
         case ("asin", 1): return inverse(asin(x))
         case ("acos", 1): return inverse(acos(x))
         case ("atan", 1): return inverse(atan(x))
@@ -152,10 +154,32 @@ struct Calc {
         case ("ceil", 1): return ceil(x)
         case ("min", _): return args.min()!
         case ("max", _): return args.max()!
-        case ("ncr", 2): return try Self.factorial(x) / (Self.factorial(args[1]) * Self.factorial(x - args[1]))
-        case ("npr", 2): return try Self.factorial(x) / Self.factorial(x - args[1])
+        case ("ncr", 2): return try Self.choose(x, args[1], ordered: false)
+        case ("npr", 2): return try Self.choose(x, args[1], ordered: true)
         default: throw Failure(message: "Unknown function \(name) with \(args.count) inputs")
         }
+    }
+
+    /// π isn't exact in binary, so sin(180°) comes out as 1.2e-16. A tiny result from an angle
+    /// that isn't tiny itself is a zero.
+    private static func snapped(_ value: Double, at angle: Double) -> Double {
+        abs(value) < 1e-15 && abs(angle) > 1e-6 ? 0 : value
+    }
+
+    /// nCr and nPr one factor at a time, so 200 choose 2 needs no 200!.
+    private static func choose(_ n: Double, _ r: Double, ordered: Bool) throws -> Double {
+        guard r >= 0, n >= r, n < 9e15, n == n.rounded(), r == r.rounded() else {
+            throw Failure(message: "Choosing needs whole numbers, and no more picks than there are items")
+        }
+        let picks = ordered ? r : min(r, n - r)
+        var value = 1.0, i = 0.0
+        // Past a few hundred factors the value overflows, which also ends the loop.
+        while i < picks, value.isFinite {
+            i += 1
+            value *= ordered ? n - i + 1 : n - picks + i
+            if !ordered { value /= i }
+        }
+        return value
     }
 
     private static func factorial(_ x: Double) throws -> Double {

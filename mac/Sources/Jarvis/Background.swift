@@ -235,7 +235,7 @@ final class BackgroundHands {
 
     /// The apps a script talks to, by the name it uses.
     nonisolated static func targets(of source: String) -> [String] {
-        let pattern = #"tell\s+(?:application|app)\s+"([^"]+)""#
+        let pattern = #"tell\s+(?:application|app)\s+(?:id\s+)?"([^"]+)""#
         guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return [] }
         let range = NSRange(source.startIndex..., in: source)
         var seen: [String] = []
@@ -259,9 +259,7 @@ final class BackgroundHands {
     /// the user's yes first.
     static func check(_ source: String, confirmed: Bool) throws {
         let text = source.lowercased()
-        let banned = ["do shell script", "application \"terminal\"", "application \"iterm", "app \"terminal\"", "keystroke", "key code",
-                      "system preferences", "system settings", "keychain", "administrator privileges"]
-        if let hit = banned.first(where: { text.contains($0) }) {
+        if let hit = ScriptGuard.forbidden(source) {
             throw ActionError("Scripts can't use \(hit). Use the other tools, or ask_jarvis.")
         }
         let risky = ["send", "delete", "empty trash", "move to trash", "remove", "purchase", "buy"]
