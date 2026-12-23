@@ -6,5 +6,6 @@
 jarvis.env
 mac/scripts/AppIcon.icns
 *.dmg
+mac/dist/
 *.xcuserstate
 __pycache__/

@@ -9,9 +9,10 @@ version=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" scripts/
 dmg=dist/Jarvis-$version.dmg
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-mv .build/Jarvis.app "$work/"
+ditto .build/Jarvis.app "$work/Jarvis.app"
 ln -s /Applications "$work/Applications"
 mkdir -p dist
 hdiutil create -quiet -ov -volname Jarvis -srcfolder "$work" -fs HFS+ -format UDZO "$dmg"
 echo "Wrote $dmg"
-shasum -a 256 "$dmg"
+# With the bare file name, so that anyone can check it with shasum -c.
+(cd dist && shasum -a 256 "Jarvis-$version.dmg" | tee "Jarvis-$version.dmg.sha256")

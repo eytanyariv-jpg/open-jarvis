@@ -1,0 +1,40 @@
+name: Release
+
+# A version tag builds the disk image and saves a draft. Publishing it stays a decision for a person.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  draft:
+    name: Draft release
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Check the version
+        working-directory: mac
+        run: |
+          version=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" scripts/Info.plist)
+          test "$GITHUB_REF_NAME" = "v$version" || { echo "The tag is $GITHUB_REF_NAME and the app is $version." >&2; exit 1; }
+          ./scripts/release-notes.sh "$version" > "$RUNNER_TEMP/notes.md"
+      - name: Tests
+        working-directory: mac
+        run: ./scripts/test.sh
+      - name: Disk image
+        working-directory: mac
+        run: |
+          ./scripts/make-dmg.sh
+          ./scripts/test-dmg.sh dist/*.dmg
+      - name: Save a draft
+        working-directory: mac
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/*.dmg dist/*.sha256 --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --draft --title "Open Jarvis ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md"

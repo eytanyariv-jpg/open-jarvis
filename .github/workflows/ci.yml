@@ -56,9 +56,11 @@ jobs:
       - name: Local signing identity
         working-directory: mac
         run: ./scripts/test-signing.sh
-      - name: Universal release build
+      - name: Universal disk image
         working-directory: mac
-        run: ./scripts/bundle.sh --universal
+        run: |
+          ./scripts/make-dmg.sh
+          ./scripts/test-dmg.sh dist/*.dmg
       # Sample content only. Look at these when a change touches the board.
       - name: Render the board
         working-directory: mac

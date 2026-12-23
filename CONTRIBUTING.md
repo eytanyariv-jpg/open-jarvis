@@ -22,7 +22,13 @@ To exercise screen capture and Accessibility on an unlocked Mac with a display, 
 
 To include the optional Gemini check with a deliberately invalid key, run `JARVIS_LIVE_TESTS=1 ./scripts/test.sh` from `mac` with network access. To package a release build without installing it, run `./scripts/bundle.sh`. Keep `./setup.sh` and `./scripts/build.sh` out of test runs. They install the app.
 
-GitHub runs these checks on macOS 15 and macOS 26 for every pull request, plus a universal release build. If you use an API from a newer SDK, guard it with `#if compiler` as well as `#available` so that Xcode 16 can still build the app.
+GitHub runs these checks on macOS 15 and macOS 26 for every pull request, plus a universal disk image. If you use an API from a newer SDK, guard it with `#if compiler` as well as `#available` so that Xcode 16 can still build the app.
+
+## Releases
+
+1. Raise `CFBundleShortVersionString` and `CFBundleVersion` in `mac/scripts/Info.plist` and add the version to `CHANGELOG.md`.
+2. After the merge, push a tag such as `v0.5.0` on `main`. It must match the version.
+3. GitHub builds and checks the disk image, then saves a draft release. Read it over and publish it by hand.
 
 ## Pull requests
 
