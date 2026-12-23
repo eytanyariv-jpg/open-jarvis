@@ -169,8 +169,9 @@ final class DashboardStore: ObservableObject {
 
     func read(_ thread: ThreadRow) {
         openThread = openThread == thread.id ? nil : thread.id
-        guard openThread != nil, threadText[thread.id] == nil else { return }
-        threadText[thread.id] = "Reading…"
+        guard openThread != nil else { return }
+        // Read again each time: the thread may have moved on, or couldn't be read before.
+        if threadText[thread.id] == nil { threadText[thread.id] = "Reading…" }
         Task {
             let text = (try? await JarvisLink.read(thread: thread.id)) ?? "Couldn't read this thread."
             self.threadText[thread.id] = text

@@ -70,6 +70,8 @@ final class Immersion: ObservableObject {
         withAnimation(.easeOut(duration: 0.25)) { progress = 1 }
         Task { [weak self] in
             try? await Task.sleep(nanoseconds: 450_000_000)
+            // The next task may have started its own bar by now.
+            guard self?.progress == 1 else { return }
             withAnimation(.easeOut(duration: 0.3)) { self?.progress = nil }
             self?.failed = false
             self?.hideIfIdle()

@@ -66,7 +66,7 @@ final class Board: ObservableObject {
 
     func restore(_ name: String) throws -> String {
         let key = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard let layout = saved[key] ?? saved.first(where: { $0.key.contains(key) || key.contains($0.key) })?.value else {
+        guard !key.isEmpty, let layout = saved[key] ?? saved.first(where: { $0.key.contains(key) || key.contains($0.key) })?.value else {
             throw ActionError(saved.isEmpty ? "No saved boards yet." : "No saved board by that name. Saved: \(saved.keys.sorted().joined(separator: ", ")).")
         }
         snapshot()
@@ -152,7 +152,7 @@ final class Board: ObservableObject {
             // Keep the chain whole: whatever pointed in now points to whatever came after.
             let ins = edges.filter { $0.to == id && $0.from != id }.map(\.from), outs = edges.filter { $0.from == id && $0.to != id }.map(\.to)
             edges.removeAll { $0.from == id || $0.to == id }
-            if ins.count == 1, outs.count == 1, !edges.contains(where: { $0.from == ins[0] && $0.to == outs[0] }) {
+            if ins.count == 1, outs.count == 1, ins[0] != outs[0], !edges.contains(where: { $0.from == ins[0] && $0.to == outs[0] }) {
                 edges.append(BoardItem.Edge(from: ins[0], to: outs[0]))
             }
             nodes.removeAll { $0.id == id }
@@ -1030,12 +1030,29 @@ private struct StepsView: View {
 private struct FlashcardsView: View {
     let cards: [BoardItem.Flashcard]
     let deck: String
-    @State private var index = 0
+    @State private var round: StudyRound
     @State private var flipped = false
-    @State private var known = 0
-    @State private var again: [Int] = []
+
+    init(cards: [BoardItem.Flashcard], deck: String) {
+        self.cards = cards
+        self.deck = deck
+        _round = State(initialValue: StudyRound(count: cards.count))
+    }
 
     var body: some View {
+        if let index = round.current { question(index) } else { finished }
+    }
+
+    private var finished: some View {
+        HStack(spacing: 8) {
+            Text("All \(cards.count) known").font(.system(size: 13, weight: .medium)).foregroundStyle(Slate.ink)
+            Spacer()
+            Button { round = StudyRound(count: cards.count) } label: { secondary("Start over") }.buttonStyle(.plain)
+        }
+        .frame(maxWidth: 680)
+    }
+
+    private func question(_ index: Int) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             ZStack {
                 face(cards[index].front, label: "Question").opacity(flipped ? 0 : 1)
@@ -1047,11 +1064,11 @@ private struct FlashcardsView: View {
             .onTapGesture { flipped.toggle() }
             HStack(spacing: 8) {
                 Text("\(index + 1) of \(cards.count)").font(.system(size: 12, design: .monospaced)).foregroundStyle(Slate.secondary)
-                Text("·  \(known) known").font(.system(size: 12, design: .monospaced)).foregroundStyle(Slate.muted)
+                Text("·  \(round.known) known").font(.system(size: 12, design: .monospaced)).foregroundStyle(Slate.muted)
                 Spacer()
                 if flipped {
-                    Button { next(knewIt: false) } label: { secondary("Again") }.buttonStyle(.plain)
-                    Button { next(knewIt: true) } label: { primary("Got it") }.buttonStyle(.plain)
+                    Button { next(index, knewIt: false) } label: { secondary("Again") }.buttonStyle(.plain)
+                    Button { next(index, knewIt: true) } label: { primary("Got it") }.buttonStyle(.plain)
                 } else {
                     Button { flipped = true } label: { primary("Show answer") }.buttonStyle(.plain)
                 }
@@ -1085,16 +1102,13 @@ private struct FlashcardsView: View {
             .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Slate.hairline))
     }
 
-    private func next(knewIt: Bool) {
+    private func next(_ index: Int, knewIt: Bool) {
         guard StudyDecks.shared.record(deck: cards[index].deck ?? deck, front: cards[index].front, knew: knewIt) else {
             Toasts.shared.show(StudyDecks.shared.warning ?? "This card is no longer saved.", icon: "exclamationmark.triangle")
             return
         }
-        if knewIt { known += 1 } else { again.append(index) }
+        round.answer(knewIt: knewIt)
         flipped = false
-        if index + 1 < cards.count { index += 1 }
-        else if let retry = again.first { again.removeFirst(); index = retry }
-        else { index = 0 }
     }
 }
 

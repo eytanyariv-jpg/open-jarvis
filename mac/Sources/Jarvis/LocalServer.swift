@@ -23,6 +23,8 @@ final class LocalServer {
         var id: String
         var task: String
         var source: String
+        /// Just what this request said, without the question it answers.
+        var request: String
         var status = "working"
         var reply: String?
         var question: String?
@@ -120,6 +122,11 @@ final class LocalServer {
         let id = (body["id"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? UUID().uuidString
         let source = (body["source"] as? String) ?? "call"
         if let old = jobs[id], old.status == "working" { return reply(200, old.json) }
+        // The same request again, because its answer got lost on the way: doing it twice could send
+        // or buy something twice. The same answer to a second question is not a repeat.
+        if let old = jobs[id], old.status == "done" ? old.request == task : old.status == "needs_input" && old.task == task {
+            return reply(200, old.json)
+        }
         guard !isPaused() else { return reply(409, ["error": "paused: they stopped Jarvis on the Mac"]) }
         guard !isBusy() else { return reply(409, ["error": "busy: they are using Jarvis on the Mac"]) }
         // Same id after a question: the answer goes in as a follow-up. The session that asked is
@@ -128,7 +135,7 @@ final class LocalServer {
         if let asked = jobs[id], asked.status == "needs_input" {
             text = "\(asked.task)\nYou already started on this and asked them \"\(asked.question ?? "")\". Their answer: \(task)"
         }
-        jobs[id] = Job(id: id, task: text, source: source)
+        jobs[id] = Job(id: id, task: text, source: source, request: task)
         prune()
         var answered = false
         let answer: (Job) -> Void = { job in

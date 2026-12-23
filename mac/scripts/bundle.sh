@@ -34,7 +34,9 @@ cp -X scripts/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
 cp -X scripts/Info.plist "$app/Contents/Info.plist"
 
 name="Open Jarvis Local Signing"
-if security find-identity -v -p codesigning | grep -Fq "\"$name\""; then identity="$name"; else identity=-; fi
+# Not -v: that lists only certificates macOS trusts, which a self-signed one never is.
+known=$(security find-identity -p codesigning 2>/dev/null || true)
+if [[ "$known" = *"\"$name\""* ]]; then identity="$name"; else identity=-; fi
 codesign --force --options runtime --entitlements scripts/Jarvis.entitlements --sign "$identity" "$app"
 codesign --verify --all-architectures --deep --strict "$app"
 
