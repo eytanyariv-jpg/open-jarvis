@@ -269,7 +269,7 @@ final class ClaudeClient: NSObject, VoiceBackend {
     var onNameHeard: (() -> Void)?
     private var stoppedByName = false
 
-    private func stopForName() {
+    func stopForName() {
         routing?.cancel()
         stoppedByName = busy
         speaker.stop()
@@ -508,17 +508,18 @@ final class ClaudeClient: NSObject, VoiceBackend {
                 do {
                     reply = try await ask(body, key, hear)
                 } catch let error where !(error is LiveFailure) && !(error is CancellationError) {
+                    // Stopped on purpose, which URLSession reports as a network error of its own.
+                    try Task.checkCancellation()
                     // A stream that breaks before it says anything gets one plain try.
                     guard self?.spokenCount == 0 else { throw error }
                     reply = try await Self.post(body, key: key)
                 }
                 guard let self, !self.closed, !Task.isCancelled else { return }
                 self.handle(reply)
-            } catch is CancellationError {
-            } catch let failure as LiveFailure {
-                self?.finish(failure)
             } catch {
-                self?.finish(LiveFailure(kind: .network, detail: ""))
+                // A request that was stopped has nothing to say about the call, which goes on.
+                guard !Task.isCancelled, !(error is CancellationError) else { return }
+                self?.finish(error as? LiveFailure ?? LiveFailure(kind: .network, detail: ""))
             }
         }
     }
@@ -647,7 +648,7 @@ final class ClaudeClient: NSObject, VoiceBackend {
     /// last try fails too, and that goes in the last reply, which this never touches.
     nonisolated static func isRetry(_ sentence: String) -> Bool {
         let text = sentence.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
-        return !text.hasSuffix("?") && text.range(of: #"^(the |his )?(\w+ )?(page|screen|script|search|site|tab|window|browser|forecast|chrome|safari|it)\b.*(n't|\bnot\b|\bstill\b|\bnothing\b)|\btry(ing)? (again|once more|another|a different|opening|loading|that again|it again)\b"#, options: .regularExpression) != nil
+        return !text.hasSuffix("?") && text.range(of: #"^(the |his |their )?(\w+ )?(page|screen|script|search|site|tab|window|browser|forecast|chrome|safari|it)\b.*(n't|\bnot\b|\bstill\b|\bnothing\b)|\btry(ing)? (again|once more|another|a different|opening|loading|that again|it again)\b"#, options: .regularExpression) != nil
     }
 
     /// What in text beside quick steps could be an answer: not thinking out loud, nor "I'll open his email".
@@ -739,7 +740,7 @@ final class ClaudeClient: NSObject, VoiceBackend {
         }
         let lower = question.lowercased()
         let picks = lower.range(of: #"^(which|who|who's|whose|where|do you mean|did you mean)\b"#, options: .regularExpression) != nil
-            || question.range(of: #"^\p{Lu}[\w' ]* or (your |his )?[^,]*\p{Lu}[^,]*\?$"#, options: .regularExpression) != nil
+            || question.range(of: #"^\p{Lu}[\w' ]* or (your |his |their )?[^,]*\p{Lu}[^,]*\?$"#, options: .regularExpression) != nil
         guard picks, !lower.contains("you think"), !isQuestion(asked) else { return reply }
         let subject = Set(contentWords(question).map(stem))
         for part in parts {
@@ -941,20 +942,20 @@ final class ClaudeClient: NSObject, VoiceBackend {
 
     /// Kept narrow on purpose: a line that also carries news ("The search came back empty.") must get through.
     private nonisolated static let narration = [
-        #"^(let me|i'll|i will|i need to|i'm going to|i should|first,? i'll|i'll first)( just| first| quickly)? (look (at|up|for|him|her|them|it|that|this)|check (the|his|her|their|what|that|if|it)|open (the|it|his|her|\w+'s)|click|scroll|read (the|it)|verify|work out|see (the thread|what)|run (it|that|this) through|ask which|confirm which)\b[^,;:]*$"#,
+        #"^(let me|i'll|i will|i need to|i'm going to|i should|first,? i'll|i'll first)( just| first| quickly)? (look (at|up|for|him|her|them|it|that|this)|check (the|his|her|their|what|that|if|it)|open (the|it|his|her|their|\w+'s)|click|scroll|read (the|it)|verify|work out|see (the thread|what)|run (it|that|this) through|ask which|confirm which)\b[^,;:]*$"#,
         #"\b(via|through|using) (applescript|the calculator|app_elements|set_text|press_element|ask_jarvis|the background route)\b[^,;:]*$"#,
-        #"^the user('s earlier| asks| is asking| wants (me to|(the|that|this|his) (typed |last )?(text|message|draft|field|line|words))\b.*)\b"#,
+        #"^the user('s earlier| asks| is asking| wants (me to|(the|that|this|his|their) (typed |last )?(text|message|draft|field|line|words))\b.*)\b"#,
         #"\bis (hebrew|spanish|french|arabic) for\b.*, so i('ll|'m)\b"#,
         #"^\w+ing that means (clearing|deleting|undoing|removing)\b"#,
         #"^two (sams|contacts|people) (here|are possible|(could|might) (match|mean))\b"#,
         #"\bmy last (retype|click)\b"#,
-        #"^the user wants (me )?to\b.*\bso i'll\b|^the (screen|script) (hasn't|still|isn't|returned nothing)\b.*, so i'll\b|^i can't read (the|this|his|her) [^.]* from here, so i'll\b|^tell the back office to\b[^?]*$"#,
-        #"^(so )?i('ll| will| need to| should|'d better) (ask|check)( him| you)?( first| which( one)?)?\W*$"#,
+        #"^the user wants (me )?to\b.*\bso i'll\b|^the (screen|script) (hasn't|still|isn't|returned nothing)\b.*, so i'll\b|^i can't read (the|this|his|her|their) [^.]* from here, so i'll\b|^tell the back office to\b[^?]*$"#,
+        #"^(so )?i('ll| will| need to| should|'d better) (ask|check)( him| them| you)?( first| which( one)?)?\W*$"#,
         #"^(scratching|clearing) (that|it|the( typed)? (draft|message|text|field|line)( \w+)?)\b[^?]*$"#,
         #"^i('ll| will|'m going to) (clear|delete|remove|undo|erase) (that|it|the|what)\b[^?]*$"#,
         #"^i'll set (the|a|your) (reminder|timer)\b[^?]*$"#,
         #"^(the )?lookup (didn't|did not|doesn't) (settle|help|say|tell|decide)\b[^,;:]*(, so i('ll| need to) (ask|check)\b[^,;:]*)?$"#,
-        #"^(opening|clicking|scrolling) (the|it|his|her|\w+'s)\b[^,;:]* first\b[^,;:]*$"#,
+        #"^(opening|clicking|scrolling) (the|it|his|her|their|\w+'s)\b[^,;:]* first\b[^,;:]*$"#,
     ]
 
     /// "I'll open the shop at nine" is a plan, not a step.

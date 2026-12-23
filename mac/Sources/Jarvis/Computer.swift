@@ -277,14 +277,9 @@ final class Computer {
     }
 
     func openURL(_ text: String) throws -> String {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let hasScheme = trimmed.range(of: "^[A-Za-z][A-Za-z0-9+.-]*://", options: .regularExpression) != nil
-        let full = hasScheme ? trimmed : "https://" + trimmed
-        guard let url = URL(string: full), let scheme = url.scheme?.lowercased(),
-              ["http", "https"].contains(scheme), url.host?.isEmpty == false
-        else { throw ActionError("Only http and https links can be opened") }
-        guard NSWorkspace.shared.open(url) else { throw ActionError("Couldn't open \(full)") }
-        return "Opened \(full) in the default browser"
+        let url = try Self.webURL(text)
+        guard NSWorkspace.shared.open(url) else { throw ActionError("Couldn't open \(url.absoluteString)") }
+        return "Opened \(url.absoluteString) in the default browser"
     }
 
     func openApp(_ name: String) async throws -> String {
@@ -320,20 +315,30 @@ final class Computer {
 
     /// Exact name first, then the shortest installed name containing it ("chrome" finds Google
     /// Chrome). Spaces don't count, because speech turns WhatsApp into "Whats App".
-    nonisolated static func findApp(_ name: String) -> URL? {
+    /// Some come in a folder of their own, like "Adobe Photoshop 2026/Adobe Photoshop 2026.app";
+    /// those are looked at last.
+    nonisolated static func findApp(_ name: String, in folders: [String] = appFolders) -> URL? {
         func plain(_ name: String) -> String { name.lowercased().filter { $0.isLetter || $0.isNumber } }
+        func title(_ url: URL) -> String { plain(url.deletingPathExtension().lastPathComponent) }
+        func contents(_ folder: URL) -> [URL] {
+            (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        }
         let wanted = plain(name.replacingOccurrences(of: ".app", with: ""))
         guard !wanted.isEmpty else { return nil }
-        let folders = ["/Applications", "/Applications/Utilities", "/System/Applications", "/System/Applications/Utilities",
-                       "/System/Library/CoreServices", "/System/Volumes/Preboot/Cryptexes/App/System/Applications",
-                       NSHomeDirectory() + "/Applications"]
-        let apps = folders.flatMap { folder in
-            (try? FileManager.default.contentsOfDirectory(at: URL(fileURLWithPath: folder), includingPropertiesForKeys: nil)) ?? []
-        }.filter { $0.pathExtension == "app" }
-        func title(_ url: URL) -> String { plain(url.deletingPathExtension().lastPathComponent) }
-        return apps.first { title($0) == wanted }
-            ?? apps.filter { title($0).contains(wanted) }.min { title($0).count < title($1).count }
+        func best(_ found: [URL]) -> URL? {
+            let apps = found.filter { $0.pathExtension == "app" }
+            return apps.first { title($0) == wanted }
+                ?? apps.filter { title($0).contains(wanted) }.min { title($0).count < title($1).count }
+        }
+        let top = folders.flatMap { contents(URL(fileURLWithPath: $0)) }
+        return best(top) ?? best(top.filter { $0.pathExtension.isEmpty }.flatMap(contents))
     }
+
+    nonisolated static let appFolders = [
+        "/Applications", "/Applications/Utilities", "/System/Applications", "/System/Applications/Utilities",
+        "/System/Library/CoreServices", "/System/Volumes/Preboot/Cryptexes/App/System/Applications",
+        NSHomeDirectory() + "/Applications",
+    ]
 
     func pause(_ seconds: Double) async throws {
         try await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
