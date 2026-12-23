@@ -14,6 +14,8 @@ final class JarvisTasks: ObservableObject {
         var detail: String?
         var state: State
         var date = Date()
+        /// When it was checked off, which can be days after it was added.
+        var finished: Date?
     }
 
     static let shared = JarvisTasks(file: Vault.folder?.appendingPathComponent("todos.sealed"))
@@ -38,7 +40,10 @@ final class JarvisTasks: ObservableObject {
         guard let id, let index = items.firstIndex(where: { $0.id == id }) else { return }
         var changed = items
         if let title { changed[index].title = title }
-        if let state { changed[index].state = state }
+        if let state, state != changed[index].state {
+            changed[index].state = state
+            changed[index].finished = state == .done ? Date() : nil
+        }
         if let detail, !detail.isEmpty { changed[index].detail = detail }
         storage.replace(with: changed)
     }

@@ -20,6 +20,8 @@ struct Calc {
         calc.tokens = Array(text.lowercased()
             .replacingOccurrences(of: "×", with: "*").replacingOccurrences(of: "÷", with: "/")
             .replacingOccurrences(of: "−", with: "-").replacingOccurrences(of: "**", with: "^")
+            // 15% of 80
+            .replacingOccurrences(of: #"(?<=[\d%)])\s*\bof\b\s*"#, with: "*", options: .regularExpression)
             .replacingOccurrences(of: thousands, with: "", options: .regularExpression)
             .replacingOccurrences(of: ",", with: ";").filter { !$0.isWhitespace })
         guard !calc.tokens.isEmpty else { throw Failure(message: "Nothing to calculate") }

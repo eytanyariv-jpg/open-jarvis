@@ -444,7 +444,8 @@ struct PillCard: View {
 
     @State private var ask = ""
     @State private var notes = ""
-    @State private var notesFor: String?
+    /// The event itself: one that ended leaves the calendar list, and its notes still have to be saved.
+    @State private var notesFor: UpcomingEvent?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -548,12 +549,12 @@ struct PillCard: View {
 
     private func loadNotes(_ event: UpcomingEvent) {
         saveNotes()
-        notesFor = event.id
+        notesFor = event
         notes = MeetingPrep.load(event)
     }
 
     private func saveNotes() {
-        guard let id = notesFor, let event = (calendar.events + [model.selected].compactMap { $0 }).first(where: { $0.id == id }) else { return }
+        guard let event = notesFor else { return }
         let text = notes.trimmingCharacters(in: .whitespacesAndNewlines)
         if text != MeetingPrep.load(event) { MeetingPrep.save(text, for: event) }
     }

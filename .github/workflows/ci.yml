@@ -53,6 +53,9 @@ jobs:
       - name: Packaging
         working-directory: mac
         run: ./scripts/test-bundle.sh
+      - name: Local signing identity
+        working-directory: mac
+        run: ./scripts/test-signing.sh
       - name: Universal release build
         working-directory: mac
         run: ./scripts/bundle.sh --universal

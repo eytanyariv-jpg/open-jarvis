@@ -87,6 +87,28 @@ final class StudyDecks: ObservableObject {
     }
 }
 
+/// One sitting with a deck: every card once, then only the missed ones until they stick. A known
+/// card must not come back in the same sitting, or it would be put off for days it hasn't earned.
+struct StudyRound: Equatable {
+    let count: Int
+    private var queue: [Int]
+    private(set) var known = 0
+
+    init(count: Int) {
+        self.count = count
+        queue = Array(0..<max(count, 0))
+    }
+
+    /// The card to show, or nil once every card is known.
+    var current: Int? { queue.first }
+
+    mutating func answer(knewIt: Bool) {
+        guard !queue.isEmpty else { return }
+        let card = queue.removeFirst()
+        if knewIt { known += 1 } else { queue.append(card) }
+    }
+}
+
 /// The end-of-day card: where the time went, what got done, what's open, what was learned.
 enum Recap {
     struct Inputs {
@@ -124,6 +146,11 @@ enum Recap {
         return (total > 0 ? "\(hours(total)) on the Mac" : nil, Array(bullets.prefix(8)))
     }
 
+    /// To-dos checked off since then, whenever they were added.
+    static func finished(_ tasks: [JarvisTasks.Item], since: Date) -> [String] {
+        tasks.filter { $0.state == .done && ($0.finished ?? $0.date) >= since }.map(\.title)
+    }
+
     @MainActor
     static func today(now: Date = Date()) -> Inputs {
         let midnight = Calendar.current.startOfDay(for: now)
@@ -131,7 +158,7 @@ enum Recap {
         let studied = StudyDecks.shared.reviewed(since: midnight)
         return Inputs(spans: ActivityMemory.shared.today(since: midnight),
                       todosOpen: tasks.filter { $0.state == .waiting || $0.state == .working }.map(\.title),
-                      todosDone: tasks.filter { $0.state == .done && $0.date >= midnight }.map(\.title),
+                      todosDone: Self.finished(tasks, since: midnight),
                       notes: JarvisNotes.shared.notes.filter { $0.date >= midnight }.map(\.title),
                       reviewed: studied.cards, missed: studied.missed,
                       due: StudyDecks.shared.due(at: now, limit: 999).count)
