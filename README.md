@@ -10,6 +10,14 @@ A Mac menu bar assistant for meetings, notes and work across apps. Bring up a bo
 
 Jarvis can use your keyboard and pointer. Stay at the Mac while it works. Voice and screen tasks can send content to a model provider. [See what leaves the Mac](docs/privacy.md) before connecting an account.
 
+## Download
+
+Get the disk image from [Releases](https://github.com/eytanyariv-jpg/open-jarvis/releases) if you'd rather not build it. It runs on Apple silicon and Intel with macOS 14 or later. Drag Jarvis to Applications.
+
+The download is not notarized by Apple, so macOS blocks it the first time. Try to open it once. Then go to System Settings, **Privacy & Security**, scroll down to Security and choose **Open Anyway**. Only do this for a copy from this repository whose checksum matches the release. macOS can ask for the app's permissions again after you install a newer download.
+
+The download is the app on its own. For the personal folder and the back office, use the setup below.
+
 ## Try it on your Mac
 
 You need macOS 14 or later, Swift 6, Git and Python 3.8 or later. Install the Xcode command line tools with `xcode-select --install` if needed.
