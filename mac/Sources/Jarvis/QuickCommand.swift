@@ -18,6 +18,8 @@ enum QuickCommand {
         for lead in [["can", "you"], ["could", "you"], ["would", "you"], ["go", "ahead", "and"], ["i", "want", "to"]] where words.starts(with: lead) {
             words.removeFirst(lead.count)
         }
+        // "Can you please open Slack"
+        while let first = words.first, filler.contains(first) { words.removeFirst() }
         let phrase = words.joined(separator: " ")
         if let fixed = fixed[phrase] { return call(fixed.0, fixed.1) }
         if let timer = Rhythm.spoken(phrase) { return call("set_timer", ["minutes": timer.minutes, "label": timer.label]) }
@@ -32,7 +34,8 @@ enum QuickCommand {
             let name = target.joined(separator: " ")
             // Things that need judgment ("open my last email") are not app names.
             guard !target.contains(where: vague.contains) else { return nil }
-            if name.contains(".") { return call("navigate", ["url": name.replacingOccurrences(of: " ", with: "")]) }
+            // A dot inside a word is an address; the one in "Dr. Smith" isn't.
+            if target.contains(where: { $0.range(of: #"\w\.\w"#, options: .regularExpression) != nil }) { return call("navigate", ["url": name.replacingOccurrences(of: " ", with: "")]) }
             if verb == ["go", "to"] { return nil }
             return call("open_app", ["name": name.capitalized])
         }

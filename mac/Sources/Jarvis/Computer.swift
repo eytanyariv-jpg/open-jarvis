@@ -1,5 +1,25 @@
 import AppKit
 
+/// Everything the user had copied, pictures and files included, so a paste of ours can put it back.
+struct SavedClipboard {
+    private let items: [[(type: NSPasteboard.PasteboardType, data: Data)]]
+
+    init(_ board: NSPasteboard) {
+        items = (board.pasteboardItems ?? []).map { item in
+            item.types.compactMap { type in item.data(forType: type).map { (type, $0) } }
+        }
+    }
+
+    func restore(to board: NSPasteboard) {
+        board.clearContents()
+        board.writeObjects(items.map { entries in
+            let restored = NSPasteboardItem()
+            for (type, data) in entries { restored.setData(data, forType: type) }
+            return restored
+        })
+    }
+}
+
 /// Mouse, keyboard and app control. All points are global top-left points.
 @MainActor
 final class Computer {
@@ -148,9 +168,7 @@ final class Computer {
 
     private func paste(_ text: String) async throws {
         let board = NSPasteboard.general
-        let saved = (board.pasteboardItems ?? []).map { item in
-            item.types.compactMap { type in item.data(forType: type).map { (type, $0) } }
-        }
+        let saved = SavedClipboard(board)
         board.clearContents()
         let item = NSPasteboardItem()
         item.setString(text, forType: .string)
@@ -164,12 +182,7 @@ final class Computer {
         // even if this action is cancelled meanwhile.
         try? await pause(0.6)
         guard board.changeCount == ours else { return }
-        board.clearContents()
-        board.writeObjects(saved.map { entries in
-            let restored = NSPasteboardItem()
-            for (type, data) in entries { restored.setData(data, forType: type) }
-            return restored
-        })
+        saved.restore(to: board)
         try Task.checkCancellation()
     }
 

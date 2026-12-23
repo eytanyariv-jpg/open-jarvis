@@ -763,7 +763,8 @@ final class Agent: ObservableObject {
         if !wasReady { resumeHandle = nil }
         failedAttempts += 1
         if failure.kind == .unknown, failedAttempts >= 5 {
-            fail(failure.detail.isEmpty ? "Gemini keeps closing the session. Check the key's plan in AI Studio." : failure.detail)
+            let hint = Settings.engine == .claude ? "Claude keeps ending the call. Check the key in the Claude Console." : "Gemini keeps closing the session. Check the key's plan in AI Studio."
+            fail(failure.detail.isEmpty ? hint : failure.detail)
             return
         }
         phase = .connecting

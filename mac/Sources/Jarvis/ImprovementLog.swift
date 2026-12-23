@@ -101,7 +101,7 @@ final class ImprovementLog {
     static func redact(_ text: String) -> String {
         var out = text
         let patterns = [
-            #"(sk|pk|rk|xox[abp]|ghp|gho|ops|AKIA)[-_A-Za-z0-9]{8,}"#,
+            #"(?<![A-Za-z])((sk|pk|rk|xox[abp]|ghp|gho|ops)[-_]|AKIA)[-_A-Za-z0-9]{8,}"#,
             #"[A-Za-z0-9_\-]{32,}"#,
             #"\b(?:\d[ -]?){12,19}\b"#,
             #"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}"#,

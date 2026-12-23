@@ -32,19 +32,24 @@ struct LiveFailure: Error {
     /// Retrying can't fix these; the user has to do something first.
     var needsUser: Bool { kind == .invalidKey || kind == .billing || kind == .needsPermission }
 
-    var message: String {
+    var message: String { message(for: Settings.engine) }
+
+    func message(for engine: Engine) -> String {
         switch kind {
-        case .invalidKey: return "\(Settings.engine.name) rejected the API key."
+        case .invalidKey: return "\(engine.name) rejected the API key."
         case .needsPermission: return detail
         case .billing:
+            if engine == .claude {
+                return detail.isEmpty || detail.lowercased().contains("credit") ? "Your Claude API credits are used up. Add more in the Claude Console under Billing." : detail
+            }
             if detail.lowercased().contains("credits") { return "Your Gemini credits are used up. Top up in AI Studio." }
             return detail.isEmpty ? "Gemini Live needs a key with billing enabled." : detail
         case .modalityRefused: return detail
-        case .rateLimited: return "\(Settings.engine.name) rate limit hit. Retrying…"
-        case .unavailable: return "\(Settings.engine.name) is unavailable right now. Retrying…"
-        case .timeout: return "\(Settings.engine.name) took too long to connect. Retrying…"
-        case .network: return "Can't reach \(Settings.engine.name). Retrying…"
-        case .unknown: return detail.isEmpty ? "\(Settings.engine.name) closed the session. Retrying…" : detail
+        case .rateLimited: return "\(engine.name) rate limit hit. Retrying…"
+        case .unavailable: return "\(engine.name) is unavailable right now. Retrying…"
+        case .timeout: return "\(engine.name) took too long to connect. Retrying…"
+        case .network: return "Can't reach \(engine.name). Retrying…"
+        case .unknown: return detail.isEmpty ? "\(engine.name) closed the session. Retrying…" : detail
         }
     }
 
