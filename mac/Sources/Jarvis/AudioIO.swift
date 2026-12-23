@@ -62,7 +62,7 @@ final class AudioIO {
                 guard let self, self.latest == id else { return (try? result.get())?.stop() ?? () }
                 self.isStarting = false
                 switch result {
-                case .success(let new): self.take(over: new, for: purpose)
+                case .success(let new): self.take(over: new, for: purpose, failed: failed)
                 case .failure(let error):
                     self.stop()
                     failed(error)
@@ -71,7 +71,7 @@ final class AudioIO {
         }
     }
 
-    private func take(over new: Running, for purpose: Purpose) {
+    private func take(over new: Running, for purpose: Purpose, failed: @escaping (Error) -> Void) {
         tearDown()
         running = new
         // Headphones plugged in, default device changed: the engine stops itself.
@@ -80,7 +80,7 @@ final class AudioIO {
         ) { [weak self] _ in
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
                 guard let self, let running = self.running, running.id == new.id, !self.isStarting, !running.engine.isRunning else { return }
-                self.start(for: purpose) { _ in }
+                self.start(for: purpose, failed: failed)
             }
         }
         let waiting = early
@@ -255,6 +255,9 @@ struct SpeechDetector {
         isSound = level > max(0.0025, floor * 2)
         loudTime = level > max(0.008, floor * 3) ? loudTime + duration : 0
         isSpeech = loudTime >= 0.15
+        // Pure zeros are a muted mic, not a quiet room. Learned as background, they would make
+        // the room itself count as sound once the mic is back.
+        guard level > 0 else { return }
         // Follow quiet at once and noise slowly, so steady noise stops counting.
         floor = level < floor ? level : floor + (level - floor) * Float(min(1, duration * 0.1))
     }
