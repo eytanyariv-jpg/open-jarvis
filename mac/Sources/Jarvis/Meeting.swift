@@ -470,6 +470,8 @@ final class MeetingSession: ObservableObject {
         try? input.setVoiceProcessingEnabled(true)
         input.voiceProcessingOtherAudioDuckingConfiguration = .init(enableAdvancedDucking: false, duckingLevel: .min)
         let feed = me.feed
+        // Without a microphone the format is empty, and a tap with that format ends the app.
+        guard input.outputFormat(forBus: 0).sampleRate > 0 else { throw ActionError("No microphone found.") }
         input.installTap(onBus: 0, bufferSize: 1024, format: input.outputFormat(forBus: 0)) { buffer, _ in feed.append(buffer) }
         try engine.start()
         self.engine = engine

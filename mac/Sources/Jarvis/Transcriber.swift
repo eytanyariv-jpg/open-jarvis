@@ -28,6 +28,8 @@ final class Transcriber {
         request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
         request.contextualStrings = ["Jarvis", "Notion"] + Settings.vocabulary
         let input = engine.inputNode
+        // Without a microphone the format is empty, and a tap with that format ends the app.
+        guard input.outputFormat(forBus: 0).sampleRate > 0 else { throw ActionError("No microphone found.") }
         input.installTap(onBus: 0, bufferSize: 1024, format: input.outputFormat(forBus: 0)) { buffer, _ in request.append(buffer) }
         try engine.start()
         text = ""
@@ -65,14 +67,14 @@ final class Transcriber {
     /// Puts text where the cursor is: on the clipboard, then Cmd+V into the front app.
     static func paste(_ text: String) {
         let board = NSPasteboard.general
-        let previous = board.string(forType: .string)
+        let saved = SavedClipboard(board)
         board.clearContents()
         board.setString(text, forType: .string)
+        let ours = board.changeCount
         // Put back what the user had copied once the paste has landed.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-            guard board.string(forType: .string) == text else { return }
-            board.clearContents()
-            if let previous { board.setString(previous, forType: .string) }
+            guard board.changeCount == ours else { return }
+            saved.restore(to: board)
         }
         let source = CGEventSource(stateID: .privateState)
         for down in [true, false] {

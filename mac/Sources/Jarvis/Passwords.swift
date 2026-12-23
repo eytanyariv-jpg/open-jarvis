@@ -7,7 +7,7 @@ import Foundation
 /// reaches Claude, a log or a file: it goes from 1Password straight into the field. 1Password
 /// asks the user to unlock (Touch ID) as it sees fit.
 enum Passwords {
-    struct Login: Sendable { let title: String; let site: String? }
+    struct Login: Equatable, Sendable { let id: String; let title: String; let site: String? }
 
     /// Names and sites only.
     static func find(_ query: String) async throws -> [Login] {
@@ -20,35 +20,44 @@ enum Passwords {
         }
         let words = query.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
         return items.compactMap { item -> Login? in
-            guard let title = item["title"] as? String else { return nil }
+            guard let id = item["id"] as? String, let title = item["title"] as? String else { return nil }
             let site = ((item["urls"] as? [[String: Any]])?.first?["href"] as? String)
             let haystack = (title + " " + (site ?? "")).lowercased()
-            return words.isEmpty || words.allSatisfy(haystack.contains) ? Login(title: title, site: site) : nil
+            return words.isEmpty || words.allSatisfy(haystack.contains) ? Login(id: id, title: title, site: site) : nil
         }
     }
 
     /// Types the username or password of one item into the focused field. Returns nothing secret.
     @MainActor static func fill(_ item: String, field: String) async throws -> String {
         let wanted = field.lowercased().contains("user") || field.lowercased().contains("email") ? "username" : "password"
-        let savedHost = try await savedSite(item)
+        // One login, by its id from here on: the site that is checked and the password that is
+        // filled must come from the same one.
+        let login = try pick(item, from: try await find(item))
+        let savedHost = login.site.flatMap(host)
         try await checkTarget(savedHost: savedHost, wanted: wanted)
-        let value = try await op(["item", "get", item, "--fields", "label=\(wanted)", "--reveal"])
+        let value = try await op(["item", "get", login.id, "--fields", "label=\(wanted)", "--reveal"])
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty, !value.hasPrefix("[ERROR]") else {
-            throw ActionError("1Password has no \(wanted) for \"\(item)\", or it's locked.")
+            throw ActionError("1Password has no \(wanted) for \"\(login.title)\", or it's locked.")
         }
         // The user may have clicked elsewhere while unlocking 1Password: check again.
         try await checkTarget(savedHost: savedHost, wanted: wanted)
         type(value)
-        return "Filled the \(wanted) for \(item). The value was not shown to you."
+        return "Filled the \(wanted) for \(login.title). The value was not shown to you."
     }
 
-    /// Enforced here, not just asked of the model: a password only goes into a real password
-    /// field, and in a browser only on the site saved with the login.
-    private static func savedSite(_ item: String) async throws -> String? {
-        let logins = try await find(item)
-        let saved = logins.first { $0.title == item } ?? logins.first
-        return saved?.site.flatMap(host)
+    /// The login a name means: that exact title, else the same one in other capitals, else the
+    /// only match. Never a guess between several.
+    static func pick(_ name: String, from logins: [Login]) throws -> Login {
+        let same = logins.filter { $0.title == name }
+        let alike = logins.filter { $0.title.caseInsensitiveCompare(name) == .orderedSame }
+        let found = !same.isEmpty ? same : !alike.isEmpty ? alike : logins
+        guard let first = found.first else { throw ActionError("1Password has no login called \"\(name)\". Use find_login to see the names.") }
+        guard found.count == 1 else {
+            let names = found.prefix(5).map { $0.title + ($0.site.flatMap(host).map { " (\($0))" } ?? "") }.joined(separator: ", ")
+            throw ActionError("More than one login fits \"\(name)\": \(names). Ask the user which one.")
+        }
+        return first
     }
 
     private static let browsers: Set<String> = [
@@ -57,6 +66,8 @@ enum Passwords {
         "app.zen-browser.zen", "com.google.Chrome.canary", "org.chromium.Chromium",
     ]
 
+    /// Enforced here, not just asked of the model: a password only goes into a real password
+    /// field, and in a browser only on the site saved with the login.
     @MainActor private static func checkTarget(savedHost: String?, wanted: String) async throws {
         guard let app = NSWorkspace.shared.frontmostApplication else { throw ActionError("No app is in front.") }
         let (role, subrole) = focusedRole(pid: app.processIdentifier)

@@ -134,10 +134,11 @@ enum ExtraTools {
             return Rhythm.shared.describe()
         case "start_focus":
             let minutes = (call.args["minutes"] as? Double) ?? (call.args["minutes"] as? Int).map(Double.init) ?? 25
+            guard minutes > 0 else { throw ActionError("Give a length in minutes") }
             let goal = (call.args["goal"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Deep work"
             Rhythm.shared.add(minutes: minutes, label: goal, focus: true)
             onFocus?()
-            return "Focus on \"\(goal)\" for \(Int(minutes)) minutes; Work mode is on so you stay quiet. Streak now \(Rhythm.shared.streak()) days. Say one short line to start them off."
+            return "Focus on \"\(goal)\" for \(Rhythm.length(min(max(minutes, 0.25), 24 * 60))); Work mode is on so you stay quiet. Streak now \(Rhythm.shared.streak()) days. Say one short line to start them off."
         case "set_quests":
             let titles = (call.args["quests"] as? [Any])?.compactMap { $0 as? String } ?? []
             guard !titles.isEmpty else { throw ActionError("Missing quests") }
@@ -256,7 +257,8 @@ enum Glossary {
     }
 
     static func add(term: String, meaning: String, file: URL = Settings.glossaryFile) throws {
-        let old = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+        // One that is there but can't be read must not be replaced by a single line.
+        let old = try FileManager.default.fileExists(atPath: file.path) ? String(contentsOf: file, encoding: .utf8) : ""
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try updated(old, term: term, meaning: meaning).write(to: file, atomically: true, encoding: .utf8)
     }
