@@ -80,12 +80,12 @@ final class JarvisNotes: ObservableObject {
         return gone
     }
 
-    /// Notes whose title or text has every word of the query; newest first.
+    /// Notes whose title or text has every word of the query that matters; newest first.
     func search(_ query: String, limit: Int = 8) -> [Note] {
-        let words = query.lowercased().split(separator: " ").map(String.init)
+        let words = Knowledge.terms(query)
         return Array(notes.filter { note in
-            let hay = (note.title + " " + note.text).lowercased()
-            return words.allSatisfy { hay.contains($0) }
+            let hay = note.title + " " + note.text
+            return words.allSatisfy { Knowledge.range(of: $0, in: hay) != nil }
         }.prefix(limit))
     }
 }

@@ -126,7 +126,7 @@ final class ActivityMemory: ObservableObject {
     /// Searches the last `days` days for words, or summarizes them when there are none.
     func recall(_ query: String, days: Int) -> String {
         save()
-        let words = query.lowercased().split(whereSeparator: \.isWhitespace).map(String.init).filter { $0.count > 2 }
+        let words = Knowledge.terms(query)
         var out: [String] = []
         for back in 0..<max(1, min(days, Self.keepDays)) {
             guard let day = Calendar.current.date(byAdding: .day, value: -back, to: Date()) else { continue }
@@ -134,7 +134,7 @@ final class ActivityMemory: ObservableObject {
             if let error = archived.warning { return error }
             let spans = Self.merged(archived.values)
             let hits = words.isEmpty ? spans.filter { $0.minutes >= 3 }
-                : spans.filter { span in words.contains { (span.app + " " + span.title).lowercased().contains($0) } }
+                : spans.filter { span in words.contains { Knowledge.range(of: $0, in: span.app + " " + span.title) != nil } }
             out += hits.map(Self.line)
             if out.count > 120 { break }
         }

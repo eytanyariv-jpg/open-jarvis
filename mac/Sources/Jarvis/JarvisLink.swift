@@ -171,8 +171,8 @@ enum JarvisLink {
             process.standardError = output
             process.standardInput = feed
             do { try process.run() } catch { throw ActionError("Couldn't start \(command): \(error.localizedDescription)") }
-            if let input { feed.fileHandleForWriting.write(Data(input.utf8)) }
-            try? feed.fileHandleForWriting.close()
+            // On its own, so a job that answers before it has read everything can't leave both sides waiting.
+            DispatchQueue.global().async { write(input ?? "", to: feed) }
             let timer = DispatchWorkItem { if process.isRunning { process.terminate() } }
             DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: timer)
             let data = output.fileHandleForReading.readDataToEndOfFile()
@@ -186,6 +186,15 @@ enum JarvisLink {
             }
             return text
         }.value
+    }
+
+    /// Writes a command's input and closes it. A command that quits without reading it (not
+    /// installed, bad arguments) must not take the app down with a broken pipe signal.
+    static func write(_ text: String, to pipe: Pipe) {
+        let handle = pipe.fileHandleForWriting
+        _ = fcntl(handle.fileDescriptor, F_SETNOSIGPIPE, 1)
+        try? handle.write(contentsOf: Data(text.utf8))
+        try? handle.close()
     }
 
     // MARK: When no call is up
